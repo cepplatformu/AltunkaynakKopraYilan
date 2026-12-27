@@ -264,6 +264,31 @@ function makeTerrain(){
   c.restore();
  }
 
+
+ for(let i=0;i<45;i++){
+  const x=rand(0,size);
+  const y=rand(0,size);
+  const r=rand(22,70);
+
+  const g=c.createRadialGradient(
+   x-r*.22,y-r*.28,0,x,y,r
+  );
+
+  if(i%3===0){
+   g.addColorStop(0,'#493722a8');
+   g.addColorStop(.55,'#80634488');
+  }else if(i%3===1){
+   g.addColorStop(0,'#a0aa6455');
+   g.addColorStop(.6,'#53683a55');
+  }else{
+   g.addColorStop(0,'#111b1277');
+   g.addColorStop(.65,'#35452a55');
+  }
+
+  g.addColorStop(1,'#00000000');
+  c.fillStyle=g;
+  c.fillRect(x-r,y-r,r*2,r*2);
+ }
  return a;
 }
 terrain=makeTerrain();
@@ -357,8 +382,8 @@ hc.imageSmoothingQuality='high';hc.translate(57,52);
  const shape=species.indexOf(s);
  const width=10+(shape%7)*1.25;
  const nose=28+(shape%5)*1.7;
- const neck=23+(shape%6)*2;
- const hood=width*(1.2+(shape%4)*.18);
+ const neck=22+(shape%6)*1.4;
+ const hood=width*.83;
 
  hc.save();
  hc.beginPath();
@@ -869,6 +894,98 @@ function drawSnake(s,t){
 ctx.restore();
  ctx.font=(s.player?'800 ':'600 ')+Math.max(11,12/camera.zoom)+'px system-ui';ctx.textAlign='center';ctx.fillStyle=s.player?'#dbff9d':'#eef1d5';ctx.strokeStyle='#122010';ctx.lineWidth=3;const name=s.player?'SEN':s.spec.name;ctx.strokeText(name,s.x,s.y-r*2.8);ctx.fillText(name,s.x,s.y-r*2.8);
 }
+
+function grassHash(x,y){
+ const n=Math.sin(x*127.1+y*311.7)*43758.5453;
+ return n-Math.floor(n);
+}
+
+function livingGrass(t,front){
+ const cell=65;
+ const left=Math.max(0,Math.floor(
+ (camera.x-W/2/camera.zoom)/cell
+ ));
+ const right=Math.min(Math.ceil(world/cell),
+ Math.ceil((camera.x+W/2/camera.zoom)/cell));
+
+ const top=Math.max(0,Math.floor(
+ (camera.y-H/2/camera.zoom)/cell
+ ));
+ const bottom=Math.min(Math.ceil(world/cell),
+ Math.ceil((camera.y+H/2/camera.zoom)/cell));
+
+ const nearby=[];
+ for(const snake of [player,...bots]){
+  if(!snake.alive)continue;
+  const r=radius(snake);
+  const stride=Math.max(1,Math.floor(r/6));
+
+  for(let i=snake.points.length-1;i>=0;i-=stride){
+   const p=snake.points[i];
+   if(onScreen(p.x,p.y,r+30)){
+    nearby.push({x:p.x,y:p.y,r});
+   }
+   if(nearby.length>=240)break;
+  }
+  if(nearby.length>=240)break;
+ }
+
+ let budget=220;
+
+ for(let gx=left;gx<=right;gx++){
+  for(let gy=top;gy<=bottom;gy++){
+   if(budget<=0)return;
+
+   const seed=grassHash(gx,gy);
+   if(seed<.40)continue;
+   if((seed>.72)!==front)continue;
+
+   const x=gx*cell+seed*35;
+   const y=gy*cell+grassHash(gy,gx)*35;
+   const h=12+seed*27;
+
+   let bend=Math.sin(t*.002+gx*.7+gy)*4;
+
+   for(const p of nearby){
+    const dx=x-p.x;
+    const dy=y-p.y;
+    const range=p.r+22;
+    if(dx*dx+dy*dy<range*range){
+     bend+=(dx>=0?1:-1)*h*.85;
+     break;
+    }
+   }
+
+   ctx.fillStyle='#111a0d38';
+   ctx.beginPath();
+   ctx.ellipse(x+4,y+3,h*.55,4,.2,0,TAU);
+   ctx.fill();
+
+   for(let j=0;j<5;j++){
+    const angle=(j-2)*4;
+    const height=h*(.65+j*.07);
+
+    ctx.strokeStyle=[
+     '#344b21','#526e30','#789449',
+     '#94a85b','#607a39'
+    ][j];
+
+    ctx.lineWidth=1.6;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(x+j-2,y);
+    ctx.quadraticCurveTo(
+     x+bend*.3,y-height*.6,
+     x+angle+bend,y-height
+    );
+    ctx.stroke();
+   }
+
+   budget--;
+  }
+ }
+}
+
 function render(t,dt){
  if(!player||!terrain){ctx.fillStyle='#263b24';ctx.fillRect(0,0,W,H);return}
  const targetZoom=Math.max(.62,
@@ -882,7 +999,12 @@ Math.min(world,H/camera.zoom)
 );
  ctx.strokeStyle='#f28132';ctx.lineWidth=9;ctx.shadowColor='#f57524';ctx.shadowBlur=0;ctx.strokeRect(0,0,world,world);ctx.shadowBlur=0;
  for(const f of food){if(!onScreen(f.x,f.y,30))continue;const r=f.r;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.fillStyle=f.meat?'#10140d90':'#10170c90';ctx.beginPath();ctx.ellipse(1,3,r*1.1,r*.83,0,0,TAU);ctx.fill();if(f.meat){ctx.shadowBlur=0;ctx.shadowColor='#ffb13f';ctx.strokeStyle='#a3956935';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r+2+Math.sin(t/200+f.phase),0,TAU);ctx.stroke();ctx.shadowBlur=0;ctx.drawImage(f.sp.body,-r*1.4,-r*.7,r*2.8,r*1.4)}else{ctx.drawImage(prey[f.type].sprite,-r,-r,r*2,r*2)}ctx.restore();}
- for(const b of bots)drawSnake(b,t);drawSnake(player,t);
+ 
+ livingGrass(t,false);
+ for(const b of bots)drawSnake(b,t);
+ drawSnake(player,t);
+ livingGrass(t,true);
+
  for(const p of particles){if(!onScreen(p.x,p.y))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,2.4+p.life,0,TAU);ctx.fill()}ctx.globalAlpha=1;
  for(const a of ashes){ctx.globalAlpha=clamp(a.life,0,1);ctx.strokeStyle='#ffad47';ctx.lineWidth=3;ctx.beginPath();ctx.arc(a.x,a.y,(1.3-a.life)*45+8,0,TAU);ctx.stroke()}ctx.globalAlpha=1;
  ctx.restore();
@@ -1047,7 +1169,7 @@ function exploreCobras(){
 }
 
 $('exploreBtn').onclick=()=>{
- window.location.href='https://cepplatformu.com/';
+ window.location.href='https://cepplatformu.com/kesfet.html';
 };
 
 let musicEnabled=true;
