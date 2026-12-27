@@ -40,7 +40,8 @@ function foodSprite(p){const a=canvas(64,64),c=a.getContext('2d');c.save();c.beg
 function safeSpawn(){return {x:rand(230,world-230),y:rand(230,world-230)}}
 
 function radius(s){
- return 11*Math.pow(Math.max(1,(s.visibleLength??s.length)/START),.36);
+ return 11*Math.pow(
+ Math.max(1,(s.visibleLength??s.length)/START),.36);
 }
 function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?116:rand(88,115),target:null,invincible:performance.now()+1800,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?12:rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
