@@ -295,3 +295,70 @@ button,canvas,#boost{
  color:#f5d477!important;
  font-weight:900;
 }
+
+/* V2.3 Kobra secim kaydirma */
+#speciesList{
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ touch-action:pan-x!important;
+ scroll-snap-type:none!important;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-x:contain;
+}
+#speciesList *{
+ touch-action:pan-x!important;
+}
+#speciesList .species-card{
+ flex-shrink:0!important;
+}
+#speciesList img{
+ pointer-events:none;
+ -webkit-user-drag:none;
+}
+#menu{
+ touch-action:pan-x pan-y!important;
+}
+.explore{
+ width:100%;
+ min-height:36px;
+ margin-top:8px;
+ border:1px solid #c1ed6966;
+ border-radius:12px;
+ background:#29452b;
+ color:#d9f5a7;
+ font-weight:900;
+ letter-spacing:2px;
+}
+.exploreGrid{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+}
+.exploreGrid button{
+ min-width:0;
+ padding:5px;
+ border:1px solid #c1ed6944;
+ border-radius:12px;
+ background:#14291b;
+}
+.exploreGrid img{
+ width:100%;
+ height:80px;
+ object-fit:cover;
+ border-radius:8px;
+}
+.exploreGrid strong,.exploreGrid small{
+ display:block;
+ font-size:10px;
+ margin-top:4px;
+}
+.exploreGrid small{color:#a5b79a}
+.explorePhoto{
+ width:100%;
+ max-height:180px;
+ object-fit:contain;
+ border-radius:12px;
+}
+.dialog,.dialog *{
+ touch-action:pan-y!important;
+}

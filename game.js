@@ -235,7 +235,7 @@ function resetArena(demo=false){food=[];bots=[];ashes=[];particles=[];totalKills
 }
 function soundEffect(type){if(!sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type==='eat'?'sine':'triangle';o.frequency.setValueAtTime(type==='eat'?300:type==='burn'?110:175,t);o.frequency.exponentialRampToValueAtTime(type==='eat'?500:48,t+.13);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.19)}catch(e){}}
 function toast(msg){$('notice').textContent=msg;$('notice').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').classList.remove('show'),1500)}
-function eat(s,f){s.score+=f.value;s.length+=f.meat?Math.max(4,Math.round(f.value/2)):Math.max(2,Math.round(f.value/4));if(s.player&&state!=='demo'){soundEffect('eat');if(frame%15===0)saveBest();if(f.meat)toast('Rakip avı +'+f.value);for(let i=0;i<7;i++)particles.push({x:f.x,y:f.y,vx:rand(-55,55),vy:rand(-55,55),life:.45,max:.45,c:'#d9f898'});}}
+function eat(s,f){s.score+=f.value;s.length+=f.meat?Math.max(4,Math.round(f.value/2)):Math.max(2,Math.round(f.value/4));if(s.player&&state!=='demo'){soundEffect('eat',f);if(frame%15===0)saveBest();if(f.meat)toast('Rakip avı +'+f.value);for(let i=0;i<7;i++)particles.push({x:f.x,y:f.y,vx:rand(-55,55),vy:rand(-55,55),life:.45,max:.45,c:'#d9f898'});}}
 function die(s,by){if(!s.alive)return;s.alive=false;const pts=s.points;let count=0;
  for(let i=s.from;i<pts.length;i+=4){const p=pts[i];spawnFood(p.x+rand(-4,4),p.y+rand(-4,4),null,true,s.spec,Math.max(12,Math.ceil(s.length/Math.max(1,(pts.length-s.from)/4)))*2);count++}
  spawnFood(s.x,s.y,null,true,s.spec,35);
@@ -687,3 +687,159 @@ document.addEventListener('dragstart',
 for(const event of ['contextmenu','selectstart','dragstart']){
  document.addEventListener(event,e=>e.preventDefault(),true);
 }
+
+
+function exploreCobras(){
+ const box=document.createElement('div');
+ box.className='exploreGrid';
+ species.forEach((sp,i)=>{
+  const card=document.createElement('button');
+  const img=document.createElement('img');
+  img.src=sp.photo;
+  img.loading='lazy';
+  const name=document.createElement('strong');
+  name.textContent=sp.name;
+  const latin=document.createElement('small');
+  latin.textContent=sp.scientific;
+  card.append(img,name,latin);
+  card.onclick=()=>{
+   const detail=document.createElement('div');
+   const photo=document.createElement('img');
+   photo.src=sp.photo;
+   photo.className='explorePhoto';
+   const info=document.createElement('p');
+   info.textContent='Bilimsel adı: '+sp.scientific;
+   detail.append(photo,info);
+   dialog('KOBRA KEŞFET',sp.name,detail,[
+    ['Bu kobrayı seç',()=>{
+     select(i);
+     $('dialog').classList.add('hidden');
+    },true],
+    ['Geri',exploreCobras]
+   ]);
+  };
+  box.append(card);
+ });
+ dialog('VAHŞİ DOĞA','Kobra türlerini keşfet',box,[
+  ['Kapat',()=>$('dialog').classList.add('hidden'),true]
+ ]);
+}
+
+$('exploreBtn').onclick=exploreCobras;
+
+let musicEnabled=true;
+let audioStep=0;
+let audioNext=0;
+let noiseBuffer=null;
+
+try{
+ musicEnabled=localStorage.getItem('kopra.music')!=='off';
+}catch(e){}
+
+function gameAudio(){
+ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+ return audioCtx;
+}
+
+function cinematicNote(freq,duration,volume,type){
+ const ac=gameAudio();
+ const t=ac.currentTime;
+ const o=ac.createOscillator();
+ const g=ac.createGain();
+ const filter=ac.createBiquadFilter();
+ filter.type='lowpass';
+ filter.frequency.value=850;
+ o.type=type;
+ o.frequency.value=freq;
+ g.gain.setValueAtTime(.001,t);
+ g.gain.exponentialRampToValueAtTime(volume,t+.025);
+ g.gain.exponentialRampToValueAtTime(.001,t+duration);
+ o.connect(filter);
+ filter.connect(g);
+ g.connect(ac.destination);
+ o.start(t);
+ o.stop(t+duration+.02);
+}
+
+setInterval(()=>{
+ if(state!=='play'||!musicEnabled||document.hidden)return;
+ if(!audioCtx||audioCtx.state!=='running')return;
+ if(audioCtx.currentTime<audioNext)return;
+ audioNext=audioCtx.currentTime+.23;
+ const notes=[55,55,82.41,55,65.41,55,73.42,49,
+              55,82.41,55,98,65.41,55,73.42,49];
+ const n=notes[audioStep%notes.length];
+ cinematicNote(n,.21,.045,'triangle');
+ if(audioStep%4===0){
+  cinematicNote(n/2,.42,.08,'sine');
+  cinematicNote(n*3,.65,.018,'triangle');
+ }
+ if(audioStep%8===6){
+  cinematicNote(n*4,.32,.016,'sine');
+ }
+ audioStep++;
+},60);
+
+const oldEffect=soundEffect;
+
+soundEffect=function(type,f){
+ if(type!=='eat')return oldEffect(type);
+ if(!sound)return;
+ try{
+  const ac=gameAudio();
+  if(ac.state!=='running')return;
+  if(!noiseBuffer){
+   noiseBuffer=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+   const data=noiseBuffer.getChannelData(0);
+   for(let i=0;i<data.length;i++){
+    data[i]=Math.random()*2-1;
+   }
+  }
+
+  const kind=f&&f.meat?'meat':
+   (prey[f?.type]?.name||'').toLowerCase();
+
+  const egg=kind.includes('yumurta');
+  const fish=kind.includes('balık');
+  const t=ac.currentTime;
+  const src=ac.createBufferSource();
+  const filter=ac.createBiquadFilter();
+  const gain=ac.createGain();
+
+  src.buffer=noiseBuffer;
+  filter.type='bandpass';
+  filter.frequency.value=egg?3200:fish?550:kind==='meat'?280:1050;
+  filter.Q.value=egg?1.1:.65;
+
+  gain.gain.setValueAtTime(.001,t);
+  gain.gain.linearRampToValueAtTime(.23,t+.012);
+  gain.gain.exponentialRampToValueAtTime(.035,t+.075);
+  gain.gain.linearRampToValueAtTime(.12,t+.11);
+  gain.gain.exponentialRampToValueAtTime(.001,t+.28);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ac.destination);
+  src.start(t,Math.random()*.5,.3);
+
+  cinematicNote(egg?180:75,.17,.045,'sine');
+ }catch(e){}
+};
+
+const musicBtn=document.createElement('button');
+musicBtn.className='round glass';
+musicBtn.textContent=musicEnabled?'🎵':'🔇';
+musicBtn.title='Müzik aç/kapat';
+musicBtn.onclick=()=>{
+ musicEnabled=!musicEnabled;
+ musicBtn.textContent=musicEnabled?'🎵':'🔇';
+ try{
+  localStorage.setItem('kopra.music',musicEnabled?'on':'off');
+ }catch(e){}
+ if(musicEnabled)gameAudio().resume().catch(()=>{});
+};
+document.querySelector('.hudControls').prepend(musicBtn);
+
+$('start').addEventListener('click',()=>{
+ gameAudio().resume().catch(()=>{});
+});
