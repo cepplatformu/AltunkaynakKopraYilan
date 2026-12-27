@@ -96,3 +96,50 @@
 .overlay{
  padding-top:30px!important;
 }
+
+
+/* V2.0 HD arena */
+.controls{
+ justify-content:flex-start!important;
+ padding-left:18px!important;
+ bottom:16px!important;
+}
+
+#boost{
+ width:66px!important;
+ height:66px!important;
+}
+
+#growthMeter{
+ position:fixed;
+ right:14px;
+ bottom:16px;
+ z-index:4;
+ padding:9px 15px;
+ min-width:84px;
+ text-align:center;
+ background:#081b13bb;
+ border:1px solid #c1ed6966;
+ border-radius:15px;
+ color:#c1ed69;
+ pointer-events:none;
+}
+
+#growthMeter small{
+ display:block;
+ font-size:9px;
+ letter-spacing:2px;
+ color:#dce9cf;
+}
+
+#growthMeter strong{
+ display:block;
+ font-size:22px;
+ font-weight:900;
+ font-variant-numeric:tabular-nums;
+}
+
+#altunkaynakTitle{
+ font-size:clamp(12px,2vw,19px);
+}
+
