@@ -76,3 +76,23 @@
  .brand img{width:25px;height:25px}
  .hint{font-size:10px}
 }
+
+
+#altunkaynakTitle{
+ position:fixed;
+ top:5px;
+ left:0;
+ width:100%;
+ z-index:999;
+ text-align:center;
+ pointer-events:none;
+ font-size:clamp(12px,2.5vw,24px);
+ font-weight:900;
+ letter-spacing:1px;
+ color:#e9c66b;
+ text-shadow:0 2px 4px #000;
+}
+
+.overlay{
+ padding-top:30px!important;
+}
