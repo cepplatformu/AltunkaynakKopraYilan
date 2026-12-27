@@ -31,10 +31,7 @@ Naja_annulata:[.54,.39,1.6,.49,.65,2.4],Naja_anchietae:[.45,.39,2.5,.39,.65,2.4]
  const bg=bc.createLinearGradient(0,0,0,52);bg.addColorStop(0,'#1a1a1170');bg.addColorStop(.22,'#fff4ce30');bg.addColorStop(.48,'#fff9c500');bg.addColorStop(.82,'#0508004d');bg.addColorStop(1,'#030703aa');bc.fillStyle=bg;bc.fillRect(0,0,64,52);bc.restore();s.body=b;
  const h=canvas(114,104),hc=h.getContext('2d');hc.translate(57,52);
  // Hood is a continuous, steerable 2D silhouette. The actual image is mapped onto it.
- const hood=()=>{hc.beginPath();hc.moveTo(31,0);hc.bezierCurveTo(28,-8,20,-10,14,-13);hc.bezierCurveTo(-5,-43,-29,-48,-42,-21);hc.bezierCurveTo(-47,-11,-47,-6,-50,0);hc.bezierCurveTo(-47,6,-47,11,-42,21);hc.bezierCurveTo(-29,48,-5,43,14,13);hc.bezierCurveTo(20,10,28,8,31,0);hc.closePath()};
- hc.save();hood();hc.clip();hc.translate(-57,-52);scalePattern(hc,114,104,s.color);if(s.im){hc.globalAlpha=.94;hc.save();hc.translate(57,52);hc.rotate(Math.PI/2);cover(hc,s.im,-52,-57,104,114,coords[0],coords[1],coords[2]);hc.restore();hc.globalAlpha=1;hc.globalCompositeOperation='multiply';hc.fillStyle=s.color+'20';hc.fillRect(0,0,114,104);hc.globalCompositeOperation='source-over'}const shade=hc.createLinearGradient(0,0,114,0);shade.addColorStop(0,'#010601bb');shade.addColorStop(.38,'#03070222');shade.addColorStop(.73,'#f2dcaa22');shade.addColorStop(1,'#14100870');hc.fillStyle=shade;hc.fillRect(0,0,114,104);hc.restore();hood();hc.strokeStyle='#282a18b8';hc.lineWidth=2;hc.stroke();
- // The head itself is layered above the flared hood, with a snout, scales and side eyes.
- hc.save();hc.beginPath();hc.moveTo(-11,-8);hc.bezierCurveTo(0,-15,21,-15,30,-8);hc.quadraticCurveTo(38,0,30,8);hc.bezierCurveTo(21,15,0,15,-11,8);hc.quadraticCurveTo(-19,0,-11,-8);hc.closePath();hc.clip();hc.translate(-57,-52);scalePattern(hc,114,104,s.color);if(s.im){hc.globalAlpha=.82;cover(hc,s.im,0,0,114,104,.5,.35,2);hc.globalAlpha=1}
+ hc.save();hc.beginPath();hc.moveTo(-26,-10);hc.bezierCurveTo(0,-15,21,-15,30,-8);hc.quadraticCurveTo(38,0,30,8);hc.bezierCurveTo(21,15,0,15,-11,8);hc.quadraticCurveTo(-30,0,-26,-10);hc.closePath();hc.clip();hc.translate(-57,-52);scalePattern(hc,114,104,s.color);if(s.im){hc.globalAlpha=.82;cover(hc,s.im,0,0,114,104,.5,.35,2);hc.globalAlpha=1}
  const g=hc.createLinearGradient(0,39,0,65);g.addColorStop(0,'#1a160f95');g.addColorStop(.45,'#fae9b338');g.addColorStop(1,'#19160da0');hc.fillStyle=g;hc.fillRect(0,0,114,104);hc.restore();
  for(const side of [-1,1]){hc.fillStyle='#1e1608';hc.beginPath();hc.ellipse(21,side*10,5,3.7,side*.25,0,TAU);hc.fill();hc.fillStyle='#d79e40';hc.beginPath();hc.ellipse(21.5,side*9.7,3.4,2.5,0,0,TAU);hc.fill();hc.fillStyle='#14120b';hc.beginPath();hc.ellipse(22,side*9.7,1.9,1.9,0,0,TAU);hc.fill();hc.fillStyle='#fff5d0';hc.beginPath();hc.arc(20.9,side*9.9,.8,0,TAU);hc.fill();hc.fillStyle='#221a10';hc.beginPath();hc.arc(32,side*3.1,1.15,0,TAU);hc.fill()}
  s.head=h;
@@ -43,7 +40,7 @@ function foodSprite(p){const a=canvas(64,64),c=a.getContext('2d');c.save();c.beg
 function safeSpawn(){return {x:rand(230,world-230),y:rand(230,world-230)}}
 
 function radius(s){
- return 11*Math.pow(Math.max(1,(s.visibleLength??s.length)/START),.38);
+ return 11*Math.pow(Math.max(1,(s.visibleLength??s.length)/START),.23);
 }
 function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?116:rand(88,115),target:null,invincible:performance.now()+1800,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?12:rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
@@ -69,15 +66,15 @@ function ai(s,dt,all){
  let ax=0,ay=0,danger=false;
  s.hunting=false;
 
- const lookX=s.x+Math.cos(s.angle)*90;
- const lookY=s.y+Math.sin(s.angle)*90;
+ const lookX=s.x+Math.cos(s.angle)*125;
+ const lookY=s.y+Math.sin(s.angle)*125;
 
  for(const o of all){
   if(o===s||!o.alive)continue;
 
-  const safe=r+radius(o)+85;
+  const safe=r+radius(o)+125;
 
-  for(let i=o.points.length-1;i>=0;i-=6){
+  for(let i=o.points.length-1;i>=0;i-=Math.max(6,Math.floor(o.points.length/100))){
    const p=o.points[i];
    const dx=lookX-p.x,dy=lookY-p.y;
    const d2=dx*dx+dy*dy;
@@ -121,65 +118,102 @@ function ai(s,dt,all){
   s.hunting=true;
  }
 }
+
 function move(s,dt){
- const r=radius(s);
- const turn=s.player?2.8:2.5;
- s.angle+=clamp(angleDiff(s.desired,s.angle),-turn*dt,turn*dt);
-
- const speed=s.speed*(s.player?(boost?1.72:1):(s.hunting?1.25:1));
-
- s.x+=Math.cos(s.angle)*speed*dt;
- s.y+=Math.sin(s.angle)*speed*dt;
-
  const pts=s.points;
- 
-if(s.visibleLength===undefined)
- s.visibleLength=s.points.length;
 
-s.visibleLength=Math.min(
- s.length,
- s.visibleLength+dt*Math.max(8,s.length*.035)
-);
-
-const wanted=Math.min(
- 320,Math.max(2,Math.floor(s.visibleLength))
-);
-
- const spacing=STEP*s.visibleLength/wanted;
-
- if(pts.length>wanted){
-  const old=pts.slice();
-  pts.length=0;
-  for(let i=0;i<wanted;i++){
-   pts.push(old[Math.round(i*(old.length-1)/(wanted-1))]);
-  }
+ if(!s.trail){
+  s.trail=pts.map((p,i)=>({
+   x:p.x,y:p.y,d:i*STEP
+  }));
+  s.travel=(pts.length-1)*STEP;
+  s.trailStart=0;
+  s.visibleLength=s.length;
  }
 
- const head=pts[pts.length-1];
- head.x=s.x;
- head.y=s.y;
+ const trail=s.trail;
+ const turn=s.player?2.8:2.5;
 
- for(let i=pts.length-2;i>=0;i--){
-  const p=pts[i],n=pts[i+1];
-  const dx=p.x-n.x,dy=p.y-n.y;
-  const d=Math.sqrt(dx*dx+dy*dy);
-  if(d>.0001){
-   const pull=Math.min(1,dt*35);
-   p.x+=(n.x+dx/d*spacing-p.x)*pull;
-   p.y+=(n.y+dy/d*spacing-p.y)*pull;
-  }
- }
+ s.angle+=clamp(
+  angleDiff(s.desired,s.angle),
+  -turn*dt,turn*dt
+ );
 
- if(pts.length<wanted){
-  const t=pts[0],n=pts[1];
-  const dx=t.x-n.x,dy=t.y-n.y;
-  const d=Math.hypot(dx,dy)||1;
-  pts.unshift({
-   x:t.x+dx/d*spacing,born:performance.now(),
-   y:t.y+dy/d*spacing
+ const speed=s.speed*
+ (s.player?(boost?1.72:1):1);
+
+ s.prevX=s.x;
+ s.prevY=s.y;
+
+ const advance=speed*dt;
+
+ s.x+=Math.cos(s.angle)*advance;
+ s.y+=Math.sin(s.angle)*advance;
+ s.travel+=advance;
+
+ const last=trail[trail.length-1];
+
+ if(s.travel-last.d>=4){
+  trail.push({
+   x:s.x,y:s.y,d:s.travel
   });
  }
+
+ s.visibleLength=Math.min(
+  s.length,
+  s.visibleLength+advance/STEP*.65
+ );
+
+ const bodyLength=STEP*
+ Math.max(1,s.visibleLength-1);
+
+ const count=Math.min(
+  1600,
+  Math.max(2,Math.ceil(bodyLength/STEP)+1)
+ );
+
+ const spacing=bodyLength/(count-1);
+
+ while(pts.length<count)
+  pts.unshift({x:pts[0].x,y:pts[0].y});
+
+ while(pts.length>count)pts.shift();
+
+ let j=trail.length-1;
+ let newer={x:s.x,y:s.y,d:s.travel};
+
+ for(let i=count-1;i>=0;i--){
+  const target=s.travel-
+   (count-1-i)*spacing;
+
+  while(j>s.trailStart&&trail[j].d>target){
+   newer=trail[j];
+   j--;
+  }
+
+  const older=trail[j];
+  const span=newer.d-older.d;
+
+  const f=span>0?
+   clamp((target-older.d)/span,0,1):0;
+
+  pts[i].x=older.x+(newer.x-older.x)*f;
+  pts[i].y=older.y+(newer.y-older.y)*f;
+ }
+
+ const keep=s.travel-bodyLength-120;
+
+ while(s.trailStart<trail.length-2&&
+ trail[s.trailStart+1].d<keep){
+  s.trailStart++;
+ }
+
+ if(s.trailStart>1024){
+  s.trail=trail.slice(s.trailStart);
+  s.trailStart=0;
+ }
 }
+
 function physics(dt){
  if(particles.length>100)
  particles.splice(0,particles.length-100);
@@ -222,7 +256,7 @@ const by=b.p.y-s.y;
 const forward=bx*Math.cos(s.angle)+by*Math.sin(s.angle);
 if(forward<=0)continue;
 
-const previous=s.points[s.points.length-2];
+const previous={x:s.prevX??s.x,y:s.prevY??s.y};
 const hitRadius=r*.62+b.r*.85;
 
 if(dist(s,b.p)<hitRadius &&
@@ -252,7 +286,7 @@ if(p.born){
 }
 ctx.translate(p.x,p.y);ctx.rotate(a);ctx.drawImage(s.spec.body,-rr*.95,-rr,rr*1.9,rr*2);ctx.restore()}
  if(!onScreen(s.x,s.y,r*5))return;
- ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);ctx.shadowColor='#081108';ctx.shadowBlur=0;ctx.shadowOffsetY=4;const hs=r*5.15;ctx.drawImage(s.spec.head,-hs*.60,-hs*.49,hs,hs*.98);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);ctx.shadowColor='#081108';ctx.shadowBlur=0;ctx.shadowOffsetY=4;const hs=r*6.5;ctx.drawImage(s.spec.head,-hs*.50,-hs*.49,hs,hs*.98);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
  if(Math.sin(t/140+s.x*.1)>.65){ctx.strokeStyle='#9b3f47';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(r*1.15,0);ctx.lineTo(r*2.15,0);ctx.lineTo(r*2.55,-3);ctx.moveTo(r*2.15,0);ctx.lineTo(r*2.55,3);ctx.stroke()}
  ctx.restore();
  ctx.font=(s.player?'800 ':'600 ')+Math.max(11,12/camera.zoom)+'px system-ui';ctx.textAlign='center';ctx.fillStyle=s.player?'#dbff9d':'#eef1d5';ctx.strokeStyle='#122010';ctx.lineWidth=3;const name=s.player?'SEN':s.spec.name;ctx.strokeText(name,s.x,s.y-r*2.8);ctx.fillText(name,s.x,s.y-r*2.8);
@@ -278,7 +312,7 @@ Math.min(world,H/camera.zoom)
 function updateHud(){if(!player)return;$('score').textContent=nf(player.score);$('length').textContent=lengthText(player);$('best').textContent=nf(best);$('menuBest').textContent=nf(best);$('hudPhoto').src=player.spec.photo;$('hudSpecies').textContent=player.spec.name;$('mute').textContent=sound?'♫':'♪̸';let entries=[player,...bots].filter(s=>s.alive).sort((a,b)=>b.score-a.score);$('alive').textContent=entries.length;$('ranks').replaceChildren();for(const s of entries.slice(0,5)){const li=document.createElement('li');if(s.player)li.className='me';li.textContent=s.player?'Sen':s.spec.name;const sp=document.createElement('span');sp.textContent=nf(s.score);li.append(sp);$('ranks').append(li)}
  mc.clearRect(0,0,124,124);mc.fillStyle='#1a2d20';mc.beginPath();mc.arc(62,62,61,0,TAU);mc.fill();mc.strokeStyle='#a9ce8d44';mc.lineWidth=1;mc.stroke();mc.save();mc.beginPath();mc.arc(62,62,60,0,TAU);mc.clip();for(const s of entries){mc.fillStyle=s.player?'#d5ff81':'#d1b984';mc.beginPath();mc.arc(s.x/world*115+4,s.y/world*115+4,s.player?4:2,0,TAU);mc.fill()}mc.restore();
 }
-function loop(t){const dt=Math.min(.08,Math.max(0,(t-last)/1000));last=t;frame++;
+function loop(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;frame++;
  if(state==='play'||state==='demo'||state==='dead')physics(dt);render(t,dt);if(t-lastHud>280){updateHud();lastHud=t}requestAnimationFrame(loop)}
 function visiblePlay(v){['hud','controls','leader','mini'].forEach(id=>$(id).classList.toggle('hidden',!v));$('menu').classList.toggle('hidden',v)}
 function start(){if(!species.length)return;resetArena();state='play';visiblePlay(true);$('dialog').classList.add('hidden');if(sound){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{})}catch(e){}}toast('Yiyecekleri topla ve büyü!')}
