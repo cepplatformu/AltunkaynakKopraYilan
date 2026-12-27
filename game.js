@@ -316,7 +316,7 @@ function move(s,dt){
 
  const trail=s.trail;
  const turn=(s.player?4.8:3.7)/
-Math.pow(Math.max(1,radius(s)/11),.65);
+Math.pow(Math.max(1,radius(s)/11),.85);
 
  s.angle+=clamp(
   angleDiff(s.desired,s.angle),
@@ -550,17 +550,116 @@ const reach=r+20+magnet;
  for(let i=ashes.length-1;i>=0;i--){ashes[i].life-=dt;if(ashes[i].life<=0)ashes.splice(i,1)}
 }
 function onScreen(x,y,pad=80){return Math.abs(x-camera.x)<W/2/camera.zoom+pad&&Math.abs(y-camera.y)<H/2/camera.zoom+pad}
+
+
 function drawSnake(s,t){
- if(!s.alive)return;const r=radius(s),pts=s.points;let lastPt={x:s.x,y:s.y};
- // Smooth connected shadow and skin base, tapered towards the tail.
- ctx.lineCap='round';ctx.lineJoin='round';
- for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4.8/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4.8/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#091108a0';ctx.lineWidth=rr*2+7;ctx.beginPath();ctx.moveTo(p.x+3,p.y+6);ctx.lineTo(next.x+3,next.y+6);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
- for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(3.4/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
-if(p.born){
- const rise=clamp((performance.now()-p.born)/650,0,1);
- ctx.globalAlpha=rise;
-}
-ctx.translate(p.x,p.y);ctx.rotate(a);ctx.drawImage(s.spec.body,-rr*.95,-rr,rr*1.9,rr*2);ctx.restore()}
+ if(!s.alive)return;
+
+ const r=radius(s);
+ const pts=s.points;
+ const total=pts.length;
+ const step=Math.max(3,r*.42);
+
+ ctx.imageSmoothingEnabled=true;
+ ctx.imageSmoothingQuality='medium';
+
+ let budget=1800;
+
+ function paint(x,y,angle,rr){
+  if(budget<=0)return;
+  if(!onScreen(x,y,rr*3))return;
+  budget--;
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+
+  ctx.drawImage(
+   s.spec.body,
+   -rr*.95,-rr,
+   rr*1.9,rr*2
+  );
+
+  ctx.restore();
+ }
+
+ ctx.lineCap='round';
+ ctx.lineJoin='round';
+
+ for(let i=s.from;i<total-1;i++){
+  const p=pts[i];
+  const n=pts[i+1];
+
+  const midX=(p.x+n.x)*.5;
+  const midY=(p.y+n.y)*.5;
+  const dx=n.x-p.x;
+  const dy=n.y-p.y;
+  const distance=Math.hypot(dx,dy);
+
+  if(!onScreen(midX,midY,r*3+distance*.5))
+   continue;
+
+  const frac=i/Math.max(1,total-1);
+  const rr=r*clamp(frac*7,.22,1);
+
+  ctx.strokeStyle='#071108a0';
+  ctx.lineWidth=rr*2+5;
+  ctx.beginPath();
+  ctx.moveTo(p.x+2,p.y+5);
+  ctx.lineTo(n.x+2,n.y+5);
+  ctx.stroke();
+
+  ctx.strokeStyle=s.spec.color;
+  ctx.lineWidth=rr*2;
+  ctx.beginPath();
+  ctx.moveTo(p.x,p.y);
+  ctx.lineTo(n.x,n.y);
+  ctx.stroke();
+ }
+
+ let carry=0;
+
+ for(let i=s.from;i<total-1;i++){
+  if(budget<=0)break;
+
+  const p=pts[i];
+  const n=pts[i+1];
+  const dx=n.x-p.x;
+  const dy=n.y-p.y;
+  const distance=Math.hypot(dx,dy);
+
+  if(distance<.001)continue;
+
+  const frac=i/Math.max(1,total-1);
+  const rr=r*clamp(frac*7,.22,1);
+  const angle=Math.atan2(dy,dx);
+
+  const spacing=Math.max(3,rr*.55);
+
+  if(!onScreen(
+   (p.x+n.x)*.5,
+   (p.y+n.y)*.5,
+   r*3+distance*.5
+  )){
+   carry=0;
+   continue;
+  }
+
+  for(let d=carry;d<distance;d+=spacing){
+   if(budget<=0)break;
+   const f=d/distance;
+   paint(
+    p.x+dx*f,
+    p.y+dy*f,
+    angle,
+    rr
+   );
+  }
+
+  carry=(carry-distance)%spacing;
+  if(carry<0)carry+=spacing;
+ }
+
  if(!onScreen(s.x,s.y,r*5))return;
  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);ctx.shadowColor='#081108';ctx.shadowBlur=0;ctx.shadowOffsetY=4;const hs=r*6.5;ctx.drawImage(s.spec.head,-hs*.50,-hs*.49,hs,hs*.98);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
  if(Math.sin(t/140+s.x*.1)>.65){ctx.strokeStyle='#9b3f47';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(r*1.15,0);ctx.lineTo(r*2.15,0);ctx.lineTo(r*2.55,-3);ctx.moveTo(r*2.15,0);ctx.lineTo(r*2.55,3);ctx.stroke()}
@@ -569,7 +668,7 @@ ctx.translate(p.x,p.y);ctx.rotate(a);ctx.drawImage(s.spec.body,-rr*.95,-rr,rr*1.
 }
 function render(t,dt){
  if(!player||!terrain){ctx.fillStyle='#263b24';ctx.fillRect(0,0,W,H);return}
- const targetZoom=Math.max(.08,
+ const targetZoom=Math.max(.62,
 0.96/Math.pow(Math.max(1,player.length/START),.38));camera.zoom+=(targetZoom-camera.zoom)*Math.min(1,dt*3);camera.x+=(player.x-camera.x)*Math.min(1,dt*12);camera.y+=(player.y-camera.y)*Math.min(1,dt*12);
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#132319';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);
  if(!terrainPattern)terrainPattern=ctx.createPattern(terrain,'repeat');ctx.fillStyle=terrainPattern;ctx.fillRect(
@@ -609,7 +708,7 @@ function updateHud(){if(!player)return;
 $('score').textContent=nf(player.score);$('length').textContent=lengthText(player);$('best').textContent=nf(best);$('menuBest').textContent=nf(best);$('hudPhoto').src=player.spec.photo;$('hudSpecies').textContent=player.spec.name;$('mute').textContent=sound?'♫':'♪̸';let entries=[player,...bots].filter(s=>s.alive).sort((a,b)=>b.length-a.length);$('alive').textContent=entries.length;$('ranks').replaceChildren();for(const s of entries.slice(0,5)){const li=document.createElement('li');if(s.player)li.className='me';li.textContent=
  (s===entries[0]?'👑 ':'')+
  (s.player?'Sen':s.spec.name);const sp=document.createElement('span');sp.textContent=
- Math.round(s.length/START*100)
+ Math.round((s.visibleLength??s.length)/START*100)
  .toLocaleString('tr-TR')+'%';li.append(sp);$('ranks').append(li)}
  return;
 mc.clearRect(0,0,124,124);mc.fillStyle='#1a2d20';mc.beginPath();mc.arc(62,62,61,0,TAU);mc.fill();mc.strokeStyle='#a9ce8d44';mc.lineWidth=1;mc.stroke();mc.save();mc.beginPath();mc.arc(62,62,60,0,TAU);mc.clip();for(const s of entries){mc.fillStyle=s.player?'#d5ff81':'#d1b984';mc.beginPath();mc.arc(s.x/world*115+4,s.y/world*115+4,s.player?4:2,0,TAU);mc.fill()}mc.restore();
