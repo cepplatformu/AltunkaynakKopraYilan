@@ -40,7 +40,7 @@ function foodSprite(p){const a=canvas(64,64),c=a.getContext('2d');c.save();c.beg
 function safeSpawn(){return {x:rand(230,world-230),y:rand(230,world-230)}}
 
 function radius(s){
- return 11*Math.pow(Math.max(1,(s.visibleLength??s.length)/START),.23);
+ return 11*Math.pow(Math.max(1,(s.visibleLength??s.length)/START),.36);
 }
 function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?116:rand(88,115),target:null,invincible:performance.now()+1800,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?12:rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
@@ -132,7 +132,8 @@ function move(s,dt){
  }
 
  const trail=s.trail;
- const turn=s.player?2.8:2.5;
+ const turn=(s.player?2.8:2.5)/
+Math.pow(Math.max(1,radius(s)/11),.45);
 
  s.angle+=clamp(
   angleDiff(s.desired,s.angle),
@@ -168,7 +169,7 @@ function move(s,dt){
  Math.max(1,s.visibleLength-1);
 
  const count=Math.min(
-  1600,
+  2200,
   Math.max(2,Math.ceil(bodyLength/STEP)+1)
  );
 
@@ -218,16 +219,6 @@ function physics(dt){
  if(particles.length>100)
  particles.splice(0,particles.length-100);
 
- if(food.length>1000){
-  let excess=food.length-1000;
-  for(let i=0;i<food.length&&excess>0;){
-   if(food[i].meat){
-    food.splice(i,1);
-    excess--;
-   }else i++;
-  }
- }
-
  if(!player||state!=='play'&&state!=='demo'&&state!=='dead')return;
  if(player.alive){
  const size=Math.max(4300,radius(player)*35);
@@ -269,7 +260,7 @@ if(dist(s,b.p)<hitRadius &&
  for(let i=food.length-1;i>=0;i--){const f=food[i];if(Math.abs(f.x-s.x)>r+f.r||Math.abs(f.y-s.y)>r+f.r)continue;if(dist(s,f)<r+f.r*.75){eat(s,f);food.splice(i,1);if(!f.meat){const p=safeSpawn();spawnFood(p.x,p.y)}}}
  }
  // Remove abandoned prey from defeated opponents after two minutes, to maintain performance.
- for(let i=food.length-1;i>=0;i--)if(food[i].meat&&now-food[i].born>120000)food.splice(i,1);
+ 
  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
  for(let i=ashes.length-1;i>=0;i--){ashes[i].life-=dt;if(ashes[i].life<=0)ashes.splice(i,1)}
 }
@@ -279,7 +270,7 @@ function drawSnake(s,t){
  // Smooth connected shadow and skin base, tapered towards the tail.
  ctx.lineCap='round';ctx.lineJoin='round';
  for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#0911088c';ctx.lineWidth=rr*2+5;ctx.beginPath();ctx.moveTo(p.x+2,p.y+4);ctx.lineTo(next.x+2,next.y+4);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
- for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(3.5/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
+ for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(2.5/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
 if(p.born){
  const rise=clamp((performance.now()-p.born)/650,0,1);
  ctx.globalAlpha=rise;
