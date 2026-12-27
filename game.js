@@ -142,7 +142,72 @@ bc.imageSmoothingEnabled=true;
 bc.imageSmoothingQuality='high';
  bc.save();bc.beginPath();bc.ellipse(32,26,32,25,0,0,TAU);bc.clip();scalePattern(bc,64,52,s.color);
  if(s.im){bc.globalAlpha=.88;cover(bc,s.im,0,0,64,52,coords[3],coords[4],coords[5]);bc.globalAlpha=1;bc.globalCompositeOperation='multiply';bc.fillStyle=s.color+'28';bc.fillRect(0,0,64,52);bc.globalCompositeOperation='source-over'}
- const bg=bc.createLinearGradient(0,0,0,52);bg.addColorStop(0,'#1a1a1170');bg.addColorStop(.22,'#fff4ce65');bg.addColorStop(.48,'#fff9c500');bg.addColorStop(.82,'#05080088');bg.addColorStop(1,'#030703dd');bc.fillStyle=bg;bc.fillRect(0,0,64,52);bc.restore();s.body=b;
+ 
+ const id=species.indexOf(s);
+ const mode=id%6;
+
+ bc.save();
+ bc.globalAlpha=.34;
+
+ const ink=[
+ '#17190e','#d5bd83','#3a2115',
+ '#ded5ad','#111b18','#9a5a32'
+ ][mode];
+
+ bc.fillStyle=ink;
+ bc.strokeStyle=ink;
+
+ if(mode===0){
+  for(let x=3;x<64;x+=9+id%5){
+   bc.fillRect(x,0,3+id%4,52);
+  }
+ }else if(mode===1){
+  for(let x=4;x<64;x+=12){
+   for(let y=5;y<52;y+=13){
+    bc.beginPath();
+    bc.ellipse(x,y,3+id%3,4,.5,0,TAU);
+    bc.fill();
+   }
+  }
+ }else if(mode===2){
+  for(let x=0;x<64;x+=14){
+   bc.beginPath();
+   bc.moveTo(x,0);
+   bc.lineTo(x+8,26);
+   bc.lineTo(x,52);
+   bc.lineWidth=3+id%3;
+   bc.stroke();
+  }
+ }else if(mode===3){
+  for(let y=5;y<52;y+=9){
+   bc.fillRect(0,y,64,2+id%3);
+  }
+ }else if(mode===4){
+  for(let x=4;x<64;x+=12){
+   bc.beginPath();
+   bc.moveTo(x,15);
+   bc.lineTo(x+6,26);
+   bc.lineTo(x,37);
+   bc.lineTo(x-6,26);
+   bc.closePath();
+   bc.fill();
+  }
+ }else{
+  for(let x=0;x<64;x+=8+id%4){
+   bc.beginPath();
+   bc.moveTo(x,0);
+   bc.quadraticCurveTo(x+12,26,x,52);
+   bc.lineWidth=2+id%3;
+   bc.stroke();
+  }
+ }
+
+ bc.restore();
+
+ 
+const bg=bc.createLinearGradient
+
+(0,0,0,52);bg.addColorStop(0,'#1a1a1170');bg.addColorStop(.22,'#fff4ce65');bg.addColorStop(.48,'#fff9c500');bg.addColorStop(.82,'#05080088');bg.addColorStop(1,'#030703dd');bc.fillStyle=bg;bc.fillRect(0,0,64,52);bc.restore();s.body=b;
  const h=canvas(228,208),hc=h.getContext('2d');
 hc.scale(2,2);
 hc.imageSmoothingEnabled=true;
@@ -160,7 +225,7 @@ function radius(s){
  return 11*Math.pow(
  Math.max(1,(s.visibleLength??s.length)/START),.36);
 }
-function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?116:rand(88,115),target:null,invincible:performance.now()+6000,kills:0,boostTime:0}}
+function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?138:rand(105,132),target:null,invincible:performance.now()+6000,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?12:rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
 function resetArena(demo=false){food=[];bots=[];ashes=[];particles=[];totalKills=0;const spec=species[selected]||species[0];player=newSnake(spec,center,center,true);player.angle=aim=0;player.points=Array.from({length:START},(_,i)=>({x:center-(START-1-i)*STEP,y:center}));player.invincible=performance.now()+4500;for(let i=0;i<420;i++){const p=safeSpawn();spawnFood(p.x,p.y)}
  // Nearby food invites immediate exploration.
@@ -250,8 +315,8 @@ function move(s,dt){
  }
 
  const trail=s.trail;
- const turn=(s.player?2.8:2.5)/
-Math.pow(Math.max(1,radius(s)/11),.45);
+ const turn=(s.player?4.8:3.7)/
+Math.pow(Math.max(1,radius(s)/11),.65);
 
  s.angle+=clamp(
   angleDiff(s.desired,s.angle),
@@ -259,7 +324,7 @@ Math.pow(Math.max(1,radius(s)/11),.45);
  );
 
  const speed=s.speed*
- (s.player?(boost?1.72:1):1);
+ (s.player?(boost?2.15:1):1);
 
  s.prevX=s.x;
  s.prevY=s.y;
@@ -383,7 +448,21 @@ const now=performance.now(),demo=state==='demo';const all=[player,...bots];
   die(a,b);
  }
 
+ 
+ const foodCell=128;
+ const foodGrid=new Map();
+ const eaten=new Set();
+
+ for(const f of food){
+  const k=Math.floor(f.x/foodCell)+','+
+          Math.floor(f.y/foodCell);
+
+  if(!foodGrid.has(k))foodGrid.set(k,[]);
+  foodGrid.get(k).push(f);
+ }
+
  const cell=Math.max(62,
+
 ...all.map(s=>radius(s)*2+20)),grid=new Map();
  for(const s of all)if(s.alive){const r=radius(s);for(let i=s.points.length-1;i>=s.from;i-=3){const p=s.points[i];const key=Math.floor(p.x/cell)+','+Math.floor(p.y/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push({
 p,s,i,
@@ -409,8 +488,43 @@ if(dist(s,b.p)<hitRadius){
   continue;
  }
  }
- for(let i=food.length-1;i>=0;i--){const f=food[i];if(Math.abs(f.x-s.x)>r+f.r||Math.abs(f.y-s.y)>r+f.r)continue;if(dist(s,f)<r+f.r*.75){eat(s,f);food.splice(i,1);if(!f.meat){const p=safeSpawn();spawnFood(p.x,p.y)}}}
+
+ const reach=r+20;
+
+ const minX=Math.floor((s.x-reach)/foodCell);
+ const maxX=Math.floor((s.x+reach)/foodCell);
+ const minY=Math.floor((s.y-reach)/foodCell);
+ const maxY=Math.floor((s.y+reach)/foodCell);
+
+ for(let x=minX;x<=maxX;x++){
+  for(let y=minY;y<=maxY;y++){
+   const nearby=foodGrid.get(x+','+y)||[];
+
+   for(const f of nearby){
+    if(eaten.has(f))continue;
+
+    const rr=r+f.r*.75;
+    const dx=s.x-f.x;
+    const dy=s.y-f.y;
+
+    if(dx*dx+dy*dy<rr*rr){
+     eat(s,f);
+     eaten.add(f);
+
+     if(!f.meat){
+      const p=safeSpawn();
+      spawnFood(p.x,p.y);
+     }
+    }
+   }
+  }
  }
+ }
+
+ if(eaten.size){
+  food=food.filter(f=>!eaten.has(f));
+ }
+
  // Remove abandoned prey from defeated opponents after two minutes, to maintain performance.
  
  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
@@ -422,7 +536,7 @@ function drawSnake(s,t){
  // Smooth connected shadow and skin base, tapered towards the tail.
  ctx.lineCap='round';ctx.lineJoin='round';
  for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#091108a0';ctx.lineWidth=rr*2+7;ctx.beginPath();ctx.moveTo(p.x+3,p.y+6);ctx.lineTo(next.x+3,next.y+6);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
- for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(2.5/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
+ for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(2.8/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
 if(p.born){
  const rise=clamp((performance.now()-p.born)/650,0,1);
  ctx.globalAlpha=rise;
@@ -473,8 +587,13 @@ function updateHud(){if(!player)return;
  '<small>BUYUME</small><strong>'+
  percent.toLocaleString('tr-TR')+
  '%</strong>';
-$('score').textContent=nf(player.score);$('length').textContent=lengthText(player);$('best').textContent=nf(best);$('menuBest').textContent=nf(best);$('hudPhoto').src=player.spec.photo;$('hudSpecies').textContent=player.spec.name;$('mute').textContent=sound?'♫':'♪̸';let entries=[player,...bots].filter(s=>s.alive).sort((a,b)=>b.score-a.score);$('alive').textContent=entries.length;$('ranks').replaceChildren();for(const s of entries.slice(0,5)){const li=document.createElement('li');if(s.player)li.className='me';li.textContent=s.player?'Sen':s.spec.name;const sp=document.createElement('span');sp.textContent=nf(s.score);li.append(sp);$('ranks').append(li)}
- mc.clearRect(0,0,124,124);mc.fillStyle='#1a2d20';mc.beginPath();mc.arc(62,62,61,0,TAU);mc.fill();mc.strokeStyle='#a9ce8d44';mc.lineWidth=1;mc.stroke();mc.save();mc.beginPath();mc.arc(62,62,60,0,TAU);mc.clip();for(const s of entries){mc.fillStyle=s.player?'#d5ff81':'#d1b984';mc.beginPath();mc.arc(s.x/world*115+4,s.y/world*115+4,s.player?4:2,0,TAU);mc.fill()}mc.restore();
+$('score').textContent=nf(player.score);$('length').textContent=lengthText(player);$('best').textContent=nf(best);$('menuBest').textContent=nf(best);$('hudPhoto').src=player.spec.photo;$('hudSpecies').textContent=player.spec.name;$('mute').textContent=sound?'♫':'♪̸';let entries=[player,...bots].filter(s=>s.alive).sort((a,b)=>b.length-a.length);$('alive').textContent=entries.length;$('ranks').replaceChildren();for(const s of entries.slice(0,5)){const li=document.createElement('li');if(s.player)li.className='me';li.textContent=
+ (s===entries[0]?'👑 ':'')+
+ (s.player?'Sen':s.spec.name);const sp=document.createElement('span');sp.textContent=
+ Math.round(s.length/START*100)
+ .toLocaleString('tr-TR')+'%';li.append(sp);$('ranks').append(li)}
+ return;
+mc.clearRect(0,0,124,124);mc.fillStyle='#1a2d20';mc.beginPath();mc.arc(62,62,61,0,TAU);mc.fill();mc.strokeStyle='#a9ce8d44';mc.lineWidth=1;mc.stroke();mc.save();mc.beginPath();mc.arc(62,62,60,0,TAU);mc.clip();for(const s of entries){mc.fillStyle=s.player?'#d5ff81':'#d1b984';mc.beginPath();mc.arc(s.x/world*115+4,s.y/world*115+4,s.player?4:2,0,TAU);mc.fill()}mc.restore();
 }
 function loop(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;frame++;
  if(state==='play'||state==='demo'||state==='dead')physics(dt);render(t,dt);if(t-lastHud>280){updateHud();lastHud=t}requestAnimationFrame(loop)}
@@ -553,3 +672,18 @@ function titleVisibility(){
 }
 setInterval(titleVisibility,200);
 titleVisibility();
+
+
+document.addEventListener('contextmenu',
+ e=>e.preventDefault(),true);
+
+document.addEventListener('selectstart',
+ e=>e.preventDefault(),true);
+
+document.addEventListener('dragstart',
+ e=>e.preventDefault(),true);
+
+
+for(const event of ['contextmenu','selectstart','dragstart']){
+ document.addEventListener(event,e=>e.preventDefault(),true);
+}
