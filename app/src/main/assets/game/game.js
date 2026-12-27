@@ -6,7 +6,7 @@ let W=innerWidth,H=innerHeight,dpr=1, species=[], prey=[], selected=0, catalog=[
 try{best=Number(localStorage.getItem('kopra.best')||0);sound=localStorage.getItem('kopra.sound')!=='off'}catch(e){}
 const nf=n=>Math.round(n).toLocaleString('tr-TR'), lengthText=s=>(s.length*STEP/100).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})+' m';
 function saveBest(){if(player&&state!=='demo'&&player.score>best){best=player.score;try{localStorage.setItem('kopra.best',best)}catch(e){}} $('menuBest').textContent=nf(best)}
-function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,1.25);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);terrainPattern=null}
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);terrainPattern=null}
 addEventListener('resize',resize);resize();
 function canvas(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a}
 function makeTerrain(){const a=canvas(640,640),c=a.getContext('2d');c.fillStyle='#42513a';c.fillRect(0,0,640,640);
@@ -77,7 +77,7 @@ function ai(s,dt,all){
 
   const safe=r+radius(o)+85;
 
-  for(let i=o.points.length-1;i>=0;i-=4){
+  for(let i=o.points.length-1;i>=0;i-=6){
    const p=o.points[i];
    const dx=lookX-p.x,dy=lookY-p.y;
    const d2=dx*dx+dy*dy;
@@ -123,16 +123,17 @@ function ai(s,dt,all){
 }
 function move(s,dt){
  const r=radius(s);
- const turn=s.player?5.5:4.2;
+ const turn=(s.player?3.4:2.8)/
+Math.pow(Math.max(1,s.length/START),.12);
  s.angle+=clamp(angleDiff(s.desired,s.angle),-turn*dt,turn*dt);
 
- const speed=s.speed*(s.player?(boost?1.72:1):(s.hunting?1.45:1));
+ const speed=s.speed*(s.player?(boost?1.72:1):(s.hunting?1.25:1));
 
  s.x+=Math.cos(s.angle)*speed*dt;
  s.y+=Math.sin(s.angle)*speed*dt;
 
  const pts=s.points;
- const wanted=Math.min(480,s.length);
+ const wanted=Math.min(320,Math.max(2,Math.floor(s.length)));
  const spacing=STEP*s.length/wanted;
 
  if(pts.length>wanted){
@@ -150,7 +151,7 @@ function move(s,dt){
  for(let i=pts.length-2;i>=0;i--){
   const p=pts[i],n=pts[i+1];
   const dx=p.x-n.x,dy=p.y-n.y;
-  const d=Math.hypot(dx,dy);
+  const d=Math.sqrt(dx*dx+dy*dy);
   if(d>.0001){
    p.x=n.x+dx/d*spacing;
    p.y=n.y+dy/d*spacing;
@@ -182,7 +183,7 @@ function physics(dt){
 }
 const now=performance.now(),demo=state==='demo';const all=[player,...bots];
  if(player.alive){if(demo)ai(player,dt,all);else{let vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(vx||vy)aim=Math.atan2(vy,vx);player.desired=aim;}move(player,dt)}
- for(let i=0;i<bots.length;i++){let s=bots[i];if(!s.alive){if(now>s.respawn){const p=safeSpawn();if(dist(p,player)<350)continue;bots[i]=newSnake(species[Math.floor(rand(0,species.length))],p.x,p.y,false,Math.floor(rand(29,65)))}continue}if(frame%8===i%8)ai(s,dt*8,all);move(s,dt)}
+ for(let i=0;i<bots.length;i++){let s=bots[i];if(!s.alive){if(now>s.respawn){const p=safeSpawn();if(dist(p,player)<350)continue;bots[i]=newSnake(species[Math.floor(rand(0,species.length))],p.x,p.y,false,Math.floor(rand(29,65)))}continue}if(frame%12===i%12)ai(s,dt*12,all);move(s,dt)}
  // Spatial index: collision checks query only nearby body points, irrespective of total length.
  const cell=Math.max(62,...all.map(s=>radius(s)*2+20)),grid=new Map();
  for(const s of all)if(s.alive){const r=radius(s);for(let i=s.points.length-1;i>=s.from;i-=3){const p=s.points[i];const key=Math.floor(p.x/cell)+','+Math.floor(p.y/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push({p,s,r,i})}}
@@ -241,30 +242,45 @@ $('start').onclick=start;$('pause').onclick=pause;$('helpBtn').onclick=showHelp;
 addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d'].includes(k)){e.preventDefault();keys[k]=true}if(k===' '&&state==='play'){boost=true;$('boost').classList.add('active')}if(k==='Escape'||k==='p'){if(state==='play')pause();else if(state==='paused'){state='play';$('dialog').classList.add('hidden')}}});addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;if(k===' '){boost=false;$('boost').classList.remove('active')}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
 
+
 let swipeId=null,swipeX=0,swipeY=0;
+let smoothDX=0,smoothDY=0;
 
 cv.addEventListener('pointerdown',e=>{
  if(state!=='play'||swipeId!==null)return;
  swipeId=e.pointerId;
  swipeX=e.clientX;
  swipeY=e.clientY;
+ smoothDX=0;
+ smoothDY=0;
  cv.setPointerCapture(e.pointerId);
 });
 
 cv.addEventListener('pointermove',e=>{
  if(state!=='play'||e.pointerId!==swipeId)return;
+
  const dx=e.clientX-swipeX;
  const dy=e.clientY-swipeY;
- if(Math.hypot(dx,dy)>=6){
-  aim=Math.atan2(dy,dx);
-  swipeX=e.clientX;
-  swipeY=e.clientY;
- }
+ const distance=Math.hypot(dx,dy);
+
+ if(distance<12)return;
+
+ smoothDX=smoothDX*.25+dx*.75;
+ smoothDY=smoothDY*.25+dy*.75;
+
+ aim=Math.atan2(smoothDY,smoothDX);
+
+ swipeX=e.clientX;
+ swipeY=e.clientY;
 });
 
 for(const ev of ['pointerup','pointercancel','lostpointercapture']){
  cv.addEventListener(ev,e=>{
-  if(e.pointerId===swipeId)swipeId=null;
+  if(e.pointerId===swipeId){
+   swipeId=null;
+   smoothDX=0;
+   smoothDY=0;
+  }
  });
 }
 function joyMove(e){if(e.pointerId!==joystickId)return;const b=$('joystick').getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,m=Math.hypot(dx,dy);if(m>5){aim=Math.atan2(dy,dx);const rr=Math.min(m,b.width*.32);$('knob').style.transform='translate(-50%,-50%) translate('+Math.cos(aim)*rr+'px,'+Math.sin(aim)*rr+'px)'}}
