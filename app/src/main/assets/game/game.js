@@ -12,12 +12,120 @@ function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(
 );cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);terrainPattern=null}
 addEventListener('resize',resize);resize();
 function canvas(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a}
-function makeTerrain(){const a=canvas(640,640),c=a.getContext('2d');c.fillStyle='#42513a';c.fillRect(0,0,640,640);
-for(let i=0;i<10000;i++){const x=rand(0,640),y=rand(0,640),r=rand(.4,3);c.fillStyle=['#7b745b','#21392b','#69724c','#34402c','#ac986a','#2b4733'][i%6];c.globalAlpha=rand(.06,.29);c.beginPath();c.ellipse(x,y,r*1.6,r,rand(0,TAU),0,TAU);c.fill()}
-c.globalAlpha=1;
-for(let i=0;i<140;i++){let x=rand(0,640),y=rand(0,640),r=rand(3,13);c.save();c.translate(x,y);c.rotate(rand(0,TAU));c.fillStyle=i%2?'#75845370':'#986e3e55';c.beginPath();c.moveTo(-r,0);c.quadraticCurveTo(-r*.4,-r*.8,r,0);c.quadraticCurveTo(r*.4,r*.75,-r,0);c.fill();c.strokeStyle='#1e362847';c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.stroke();c.restore()}
-for(let i=0;i<25;i++){let x=rand(0,640),y=rand(0,640),r=rand(4,13);c.fillStyle='#222d2080';c.beginPath();c.ellipse(x+1,y+3,r*1.1,r*.68,0,0,TAU);c.fill();const g=c.createRadialGradient(x-r*.4,y-r*.4,0,x,y,r);g.addColorStop(0,'#8c8d70');g.addColorStop(1,'#414b38');c.fillStyle=g;c.beginPath();c.ellipse(x,y,r,r*.65,.5,0,TAU);c.fill()}
-return a}
+
+function makeTerrain(){
+ const size=1280;
+ const a=canvas(size,size);
+ const c=a.getContext('2d');
+
+ c.fillStyle='#39462b';
+ c.fillRect(0,0,size,size);
+
+ // Toprak ve dogal renk gecisleri
+ for(let i=0;i<1800;i++){
+  const x=rand(0,size);
+  const y=rand(0,size);
+  const r=rand(8,45);
+
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,i%2?'#79674470':'#182e1670');
+  g.addColorStop(1,'#00000000');
+
+  c.fillStyle=g;
+  c.fillRect(x-r,y-r,r*2,r*2);
+ }
+
+ // Toprak tanecikleri
+ for(let i=0;i<42000;i++){
+  const x=rand(0,size),y=rand(0,size);
+  c.fillStyle=[
+   '#a48b5b','#584c32','#25371c',
+   '#687c3d','#3c512a','#948057'
+  ][i%6];
+
+  c.globalAlpha=rand(.12,.55);
+  c.fillRect(x,y,rand(.5,3),rand(.5,2));
+ }
+
+ c.globalAlpha=1;
+
+ // Ince ve farkli boylarda cimenler
+ for(let i=0;i<26000;i++){
+  const x=rand(0,size),y=rand(0,size);
+  const h=rand(2,11);
+  const w=rand(.5,1.7);
+  const bend=rand(-5,5);
+
+  c.strokeStyle='#18270e66';
+  c.lineWidth=w+1;
+  c.beginPath();
+  c.moveTo(x+1,y+2);
+  c.quadraticCurveTo(x+bend,y-h*.5,x+bend+2,y-h+2);
+  c.stroke();
+
+  c.strokeStyle=[
+   '#819b48','#526d30','#a0ae62',
+   '#345224','#687f38','#45642b'
+  ][i%6];
+
+  c.lineWidth=w;
+  c.beginPath();
+  c.moveTo(x,y);
+  c.quadraticCurveTo(x,y-h*.6,x+bend,y-h);
+  c.stroke();
+ }
+
+ // Golgeli dogal taslar
+ for(let i=0;i<140;i++){
+  const x=rand(0,size),y=rand(0,size);
+  const r=rand(2,11);
+
+  c.fillStyle='#11180d80';
+  c.beginPath();
+  c.ellipse(x+3,y+4,r,r*.65,.4,0,TAU);
+  c.fill();
+
+  const g=c.createRadialGradient(
+   x-r*.4,y-r*.4,0,x,y,r
+  );
+
+  g.addColorStop(0,'#b0a78b');
+  g.addColorStop(.5,'#797b68');
+  g.addColorStop(1,'#383d30');
+
+  c.fillStyle=g;
+  c.beginPath();
+  c.ellipse(x,y,r,r*.65,.4,0,TAU);
+  c.fill();
+ }
+
+ // Kuru yapraklar
+ for(let i=0;i<160;i++){
+  const x=rand(0,size),y=rand(0,size);
+  const r=rand(3,10);
+
+  c.save();
+  c.translate(x,y);
+  c.rotate(rand(0,TAU));
+  c.fillStyle=i%2?'#92713b':'#6b5732';
+
+  c.beginPath();
+  c.moveTo(-r,0);
+  c.quadraticCurveTo(0,-r*.65,r,0);
+  c.quadraticCurveTo(0,r*.65,-r,0);
+  c.fill();
+
+  c.strokeStyle='#b09a6255';
+  c.lineWidth=.7;
+  c.beginPath();
+  c.moveTo(-r,0);
+  c.lineTo(r,0);
+  c.stroke();
+  c.restore();
+ }
+
+ return a;
+}
 terrain=makeTerrain();
 function image(src){return new Promise((resolve)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=src})}
 const cover=(c,im,x,y,w,h,sx=0.5,sy=0.5,zoom=1)=>{if(!im)return;const scale=Math.max(w/im.width,h/im.height)*zoom,sw=w/scale,sh=h/scale;const xx=clamp(im.width*sx-sw/2,0,Math.max(0,im.width-sw)),yy=clamp(im.height*sy-sh/2,0,Math.max(0,im.height-sh));c.drawImage(im,xx,yy,sw,sh,x,y,w,h)};
@@ -34,7 +142,7 @@ bc.imageSmoothingEnabled=true;
 bc.imageSmoothingQuality='high';
  bc.save();bc.beginPath();bc.ellipse(32,26,32,25,0,0,TAU);bc.clip();scalePattern(bc,64,52,s.color);
  if(s.im){bc.globalAlpha=.88;cover(bc,s.im,0,0,64,52,coords[3],coords[4],coords[5]);bc.globalAlpha=1;bc.globalCompositeOperation='multiply';bc.fillStyle=s.color+'28';bc.fillRect(0,0,64,52);bc.globalCompositeOperation='source-over'}
- const bg=bc.createLinearGradient(0,0,0,52);bg.addColorStop(0,'#1a1a1170');bg.addColorStop(.22,'#fff4ce30');bg.addColorStop(.48,'#fff9c500');bg.addColorStop(.82,'#0508004d');bg.addColorStop(1,'#030703aa');bc.fillStyle=bg;bc.fillRect(0,0,64,52);bc.restore();s.body=b;
+ const bg=bc.createLinearGradient(0,0,0,52);bg.addColorStop(0,'#1a1a1170');bg.addColorStop(.22,'#fff4ce65');bg.addColorStop(.48,'#fff9c500');bg.addColorStop(.82,'#05080088');bg.addColorStop(1,'#030703dd');bc.fillStyle=bg;bc.fillRect(0,0,64,52);bc.restore();s.body=b;
  const h=canvas(228,208),hc=h.getContext('2d');
 hc.scale(2,2);
 hc.imageSmoothingEnabled=true;
@@ -245,7 +353,38 @@ const now=performance.now(),demo=state==='demo';const all=[player,...bots];
  if(player.alive){if(demo)ai(player,dt,all);else{let vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(vx||vy)aim=Math.atan2(vy,vx);player.desired=aim;}move(player,dt)}
  for(let i=0;i<bots.length;i++){let s=bots[i];if(!s.alive){if(now>s.respawn){const p=safeSpawn();if(dist(p,player)<350)continue;bots[i]=newSnake(s.spec,p.x,p.y,false,Math.floor(rand(29,65)))}continue}if(frame%18===i%18)ai(s,dt*18,all);move(s,dt)}
  // Spatial index: collision checks query only nearby body points, irrespective of total length.
- const cell=Math.max(62,...all.map(s=>radius(s)*2+20)),grid=new Map();
+ 
+ const headHits=new Map();
+
+ for(let i=0;i<all.length;i++){
+  const a=all[i];
+  if(!a.alive)continue;
+
+  for(let j=i+1;j<all.length;j++){
+   const b=all[j];
+   if(!b.alive)continue;
+   if(demo&&(a.player||b.player))continue;
+
+   const ax=a.x+Math.cos(a.angle)*radius(a)*.65;
+   const ay=a.y+Math.sin(a.angle)*radius(a)*.65;
+   const bx=b.x+Math.cos(b.angle)*radius(b)*.65;
+   const by=b.y+Math.sin(b.angle)*radius(b)*.65;
+
+   const rr=(radius(a)+radius(b))*.85;
+
+   if((ax-bx)**2+(ay-by)**2<rr*rr){
+    headHits.set(a,b);
+    headHits.set(b,a);
+   }
+  }
+ }
+
+ for(const [a,b] of headHits){
+  die(a,b);
+ }
+
+ const cell=Math.max(62,
+...all.map(s=>radius(s)*2+20)),grid=new Map();
  for(const s of all)if(s.alive){const r=radius(s);for(let i=s.points.length-1;i>=s.from;i-=3){const p=s.points[i];const key=Math.floor(p.x/cell)+','+Math.floor(p.y/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push({
 p,s,i,
 r:r*clamp(i/Math.max(1,s.points.length-1)*7,.22,1)
@@ -255,33 +394,20 @@ r:r*clamp(i/Math.max(1,s.points.length-1)*7,.22,1)
   for(let dx=-1;dx<=1&&!hit;dx++)for(let dy=-1;dy<=1&&!hit;dy++){for(const b of grid.get((ix+dx)+','+(iy+dy))||[]){if(b.s===s||!b.s.alive||now<b.s.invincible)continue;const bx=b.p.x-s.x;
 const by=b.p.y-s.y;
 const forward=bx*Math.cos(s.angle)+by*Math.sin(s.angle);
-if(forward<=0)continue;
+if(forward<-r*.35)continue;
 
 const previous={x:s.prevX??s.x,y:s.prevY??s.y};
 const hitRadius=r*.62+b.r*.85;
 
-if(dist(s,b.p)<hitRadius &&
-(!previous||dist(previous,b.p)>dist(s,b.p))){
+if(dist(s,b.p)<hitRadius){
  hit=b;
  break;
 }}}
-  if(hit){
- if(!s.contactSince)s.contactSince=now;
 
- if(!s.player){
-  const away=Math.atan2(
-   s.y-hit.p.y,s.x-hit.p.x
-  );
-  s.desired=away;
- }
-
- if(now-s.contactSince>650){
+ if(hit){
   die(s,hit.s);
   continue;
  }
-}else{
- s.contactSince=0;
-}
  }
  for(let i=food.length-1;i>=0;i--){const f=food[i];if(Math.abs(f.x-s.x)>r+f.r||Math.abs(f.y-s.y)>r+f.r)continue;if(dist(s,f)<r+f.r*.75){eat(s,f);food.splice(i,1);if(!f.meat){const p=safeSpawn();spawnFood(p.x,p.y)}}}
  }
@@ -295,7 +421,7 @@ function drawSnake(s,t){
  if(!s.alive)return;const r=radius(s),pts=s.points;let lastPt={x:s.x,y:s.y};
  // Smooth connected shadow and skin base, tapered towards the tail.
  ctx.lineCap='round';ctx.lineJoin='round';
- for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#0911088c';ctx.lineWidth=rr*2+5;ctx.beginPath();ctx.moveTo(p.x+2,p.y+4);ctx.lineTo(next.x+2,next.y+4);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
+ for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#091108a0';ctx.lineWidth=rr*2+7;ctx.beginPath();ctx.moveTo(p.x+3,p.y+6);ctx.lineTo(next.x+3,next.y+6);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
  for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(2.5/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
 if(p.born){
  const rise=clamp((performance.now()-p.born)/650,0,1);
