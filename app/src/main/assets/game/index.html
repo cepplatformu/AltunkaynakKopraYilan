@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101d12"><meta name="description" content="Altunkaynak Kopra Yılan Oyunu — kobra türleriyle avlan ve büyü."><title>Altunkaynak Kopra Yılan Oyunu</title><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="game">
+  <canvas id="arena" aria-label="Kobra oyun alanı"></canvas>
+  <div class="grain"></div>
+  <header id="hud" class="hud hidden">
+    <div class="hudLeft glass"><img id="hudPhoto" alt="Seçili kobra"><div><small>KOPRA YILAN</small><strong id="hudSpecies">Kral Kobra</strong></div></div>
+    <div class="statGroup glass"><div><small>SKOR</small><strong id="score">0</strong></div><div><small>UZUNLUK</small><strong id="length">1,0 m</strong></div><div><small>REKOR</small><strong id="best">0</strong></div></div>
+    <div class="hudControls"><button id="mute" class="round glass" aria-label="Sesi aç/kapat" title="Ses">♫</button><button id="pause" class="round glass" aria-label="Duraklat" title="Duraklat">Ⅱ</button></div>
+  </header>
+  <aside id="leader" class="leader glass hidden"><div class="leader-title"><span>ARENA</span><span id="alive">0</span></div><ol id="ranks"></ol></aside>
+  <div id="notice" role="status"></div>
+  <div id="controls" class="controls hidden"><div class="joystick" id="joystick" role="group" aria-label="Yön kontrolü"><div class="joymark">✥</div><div class="knob" id="knob"></div></div><button id="boost" class="boost" aria-label="Hızlanmak için basılı tut"><span>⚡</span><b>HIZLAN</b></button></div>
+  <div id="mini" class="mini glass hidden"><canvas id="map" width="124" height="124" aria-label="Küçük harita"></canvas><small>AV ALANI</small></div>
+  <section id="menu" class="overlay">
+    <div class="menu-wrap">
+      <div class="brand"><img src="assets/icon-192.png" alt="Kobra simgesi"><span>ALTUNKAYNAK KOPRA YILAN OYUNU</span></div>
+      <div class="hero">
+        <div class="hero-bg" id="heroBg"></div>
+        <div class="hero-content">
+          <div class="eyebrow"><span></span> VAHŞİ DOĞADA HAYATTA KAL</div>
+          <h1>KOPRA<span>YILAN</span></h1>
+          <p>Avını yakala. Rakiplerini alt et. Sınır tanımadan büyü.</p>
+          <div class="record"><span>EN İYİ SKOR</span><strong id="menuBest">0</strong></div>
+        </div>
+        <div class="hero-species" id="heroSpecies"><span>Kral Kobra</span><i>Ophiophagus hannah</i></div>
+      </div>
+      <section class="picker">
+        <div class="pick-head"><h2>Kobranı seç</h2><span id="speciesCount"></span></div>
+        <div id="speciesList" class="species-list" aria-label="Kobra türleri"></div>
+        <button class="play" id="start"><span>OYUNA BAŞLA</span><span class="play-icon">▶</span></button>
+        <p class="hint">Ekranın herhangi bir yerinden kaydır ve yönlendir. Hızlanmak için butona basılı tut.</p>
+      </section>
+      <footer><button id="creditsBtn">Fotoğraf kaynakları</button><button id="helpBtn">Nasıl oynanır?</button></footer>
+    </div>
+  </section>
+  <section class="overlay modal hidden" id="dialog" aria-modal="true" role="dialog"><div class="dialog glass"><span id="dialogTag" class="eyebrow"></span><h2 id="dialogTitle"></h2><div id="dialogBody"></div><div id="dialogActions" class="dialogActions"></div></div></section>
+</main>
+<script src="game.js" defer></script>
+</body></html>
