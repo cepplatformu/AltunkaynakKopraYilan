@@ -362,3 +362,51 @@ button,canvas,#boost{
 .dialog,.dialog *{
  touch-action:pan-y!important;
 }
+
+.brandExplore{
+ display:flex!important;
+ align-items:center!important;
+ gap:10px!important;
+ width:100%!important;
+ min-height:58px!important;
+ padding:7px 10px!important;
+ border:1px solid #b9a16b!important;
+ border-radius:16px!important;
+ background:linear-gradient(120deg,#283b50,#151e2c)!important;
+ box-shadow:inset 0 0 8px #d4af3720!important;
+ text-align:left!important;
+ letter-spacing:0!important;
+}
+.brandExplore img{
+ width:44px!important;
+ height:44px!important;
+ object-fit:contain!important;
+ border-radius:9px!important;
+ flex-shrink:0!important;
+}
+.brandText{
+ display:flex;
+ flex-direction:column;
+ gap:4px;
+ flex:1;
+}
+.brandText strong{
+ color:#efd69b!important;
+ font-size:12px!important;
+ font-weight:900!important;
+}
+.brandText small{
+ color:#eef4ff!important;
+ font-size:10px!important;
+ font-weight:600!important;
+}
+.brandArrow{
+ display:grid;
+ place-items:center;
+ width:26px;
+ height:26px;
+ border:1px solid #b9a16b;
+ border-radius:50%;
+ color:#efd69b;
+ flex-shrink:0;
+}
