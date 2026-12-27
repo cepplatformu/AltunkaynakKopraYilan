@@ -223,7 +223,7 @@ function safeSpawn(){return {x:rand(230,world-230),y:rand(230,world-230)}}
 
 function radius(s){
  return 11*Math.pow(
- Math.max(1,(s.visibleLength??s.length)/START),.36);
+ Math.max(1,(s.visibleLength??s.length)/START),.40);
 }
 function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?138:rand(105,132),target:null,invincible:performance.now()+6000,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?12:rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
@@ -235,7 +235,7 @@ function resetArena(demo=false){food=[];bots=[];ashes=[];particles=[];totalKills
 }
 function soundEffect(type){if(!sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type==='eat'?'sine':'triangle';o.frequency.setValueAtTime(type==='eat'?300:type==='burn'?110:175,t);o.frequency.exponentialRampToValueAtTime(type==='eat'?500:48,t+.13);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.19)}catch(e){}}
 function toast(msg){$('notice').textContent=msg;$('notice').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').classList.remove('show'),1500)}
-function eat(s,f){s.score+=f.value;s.length+=f.meat?Math.max(4,Math.round(f.value/2)):Math.max(2,Math.round(f.value/4));if(s.player&&state!=='demo'){soundEffect('eat',f);if(frame%15===0)saveBest();if(f.meat)toast('Rakip avı +'+f.value);for(let i=0;i<7;i++)particles.push({x:f.x,y:f.y,vx:rand(-55,55),vy:rand(-55,55),life:.45,max:.45,c:'#d9f898'});}}
+function eat(s,f){s.score+=f.value;s.length+=f.meat?Math.max(4,Math.round(f.value/2)):Math.max(2,Math.round(f.value/4));if(s.player&&state!=='demo'){soundEffect('eat',f);if(frame%15===0)saveBest();if(f.meat)toast('Rakip avı +'+f.value);for(let i=0;i<3;i++)particles.push({x:f.x,y:f.y,vx:rand(-55,55),vy:rand(-55,55),life:.45,max:.45,c:'#d9f898'});}}
 function die(s,by){if(!s.alive)return;s.alive=false;const pts=s.points;let count=0;
  for(let i=s.from;i<pts.length;i+=4){const p=pts[i];spawnFood(p.x+rand(-4,4),p.y+rand(-4,4),null,true,s.spec,Math.max(12,Math.ceil(s.length/Math.max(1,(pts.length-s.from)/4)))*2);count++}
  spawnFood(s.x,s.y,null,true,s.spec,35);
@@ -449,7 +449,7 @@ const now=performance.now(),demo=state==='demo';const all=[player,...bots];
  }
 
  
- const foodCell=128;
+ const foodCell=Math.max(128,Math.ceil(radius(player)*2));
  const foodGrid=new Map();
  const eaten=new Set();
 
@@ -489,7 +489,13 @@ if(dist(s,b.p)<hitRadius){
  }
  }
 
- const reach=r+20;
+ 
+const growth=Math.max(1,s.length/START);
+const magnet=s.player
+ ? r*Math.log2(growth)*1.6
+ : 0;
+const reach=r+20+magnet;
+
 
  const minX=Math.floor((s.x-reach)/foodCell);
  const maxX=Math.floor((s.x+reach)/foodCell);
@@ -504,8 +510,21 @@ if(dist(s,b.p)<hitRadius){
     if(eaten.has(f))continue;
 
     const rr=r+f.r*.75;
-    const dx=s.x-f.x;
-    const dy=s.y-f.y;
+    let dx=s.x-f.x;
+    let dy=s.y-f.y;
+    if(s.player&&magnet>0){
+     const distance=Math.hypot(dx,dy);
+     if(distance<reach&&distance>rr){
+      const force=Math.min(
+       distance,
+       (140+magnet*2.4)*dt
+      );
+      f.x+=dx/distance*force;
+      f.y+=dy/distance*force;
+      dx=s.x-f.x;
+      dy=s.y-f.y;
+     }
+    }
 
     if(dx*dx+dy*dy<rr*rr){
      eat(s,f);
@@ -535,8 +554,8 @@ function drawSnake(s,t){
  if(!s.alive)return;const r=radius(s),pts=s.points;let lastPt={x:s.x,y:s.y};
  // Smooth connected shadow and skin base, tapered towards the tail.
  ctx.lineCap='round';ctx.lineJoin='round';
- for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#091108a0';ctx.lineWidth=rr*2+7;ctx.beginPath();ctx.moveTo(p.x+3,p.y+6);ctx.lineTo(next.x+3,next.y+6);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
- for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(2.8/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
+ for(let i=s.from;i<pts.length-1;i+=Math.max(1,Math.floor(4.8/camera.zoom))){const p=pts[i],next=pts[Math.min(i+Math.max(1,Math.floor(4.8/camera.zoom)),pts.length-1)];if(!onScreen(p.x,p.y,r*4))continue;let frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);ctx.strokeStyle='#091108a0';ctx.lineWidth=rr*2+7;ctx.beginPath();ctx.moveTo(p.x+3,p.y+6);ctx.lineTo(next.x+3,next.y+6);ctx.stroke();ctx.strokeStyle=s.spec.color;ctx.lineWidth=rr*2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);ctx.stroke()}
+ for(let i=s.from;i<pts.length;i+=Math.max(1,Math.floor(3.4/camera.zoom))){const p=pts[i],n=pts[Math.min(i+1,pts.length-1)]||lastPt;if(!onScreen(p.x,p.y,r*4))continue;const frac=(i-s.from)/Math.max(1,pts.length-s.from),rr=r*clamp(frac*7,.22,1);const a=Math.atan2(n.y-p.y,n.x-p.x);ctx.save();
 if(p.born){
  const rise=clamp((performance.now()-p.born)/650,0,1);
  ctx.globalAlpha=rise;
@@ -550,7 +569,7 @@ ctx.translate(p.x,p.y);ctx.rotate(a);ctx.drawImage(s.spec.body,-rr*.95,-rr,rr*1.
 }
 function render(t,dt){
  if(!player||!terrain){ctx.fillStyle='#263b24';ctx.fillRect(0,0,W,H);return}
- const targetZoom=Math.max(.30,
+ const targetZoom=Math.max(.08,
 0.96/Math.pow(Math.max(1,player.length/START),.38));camera.zoom+=(targetZoom-camera.zoom)*Math.min(1,dt*3);camera.x+=(player.x-camera.x)*Math.min(1,dt*12);camera.y+=(player.y-camera.y)*Math.min(1,dt*12);
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#132319';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);
  if(!terrainPattern)terrainPattern=ctx.createPattern(terrain,'repeat');ctx.fillStyle=terrainPattern;ctx.fillRect(
@@ -725,7 +744,9 @@ function exploreCobras(){
  ]);
 }
 
-$('exploreBtn').onclick=exploreCobras;
+$('exploreBtn').onclick=()=>{
+ window.location.href='https://cepplatformu.com/';
+};
 
 let musicEnabled=true;
 let audioStep=0;

@@ -33,9 +33,9 @@ jobs:
 
       - name: APK hazirla
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Altunkaynak-Kopra-Yilan-2.3.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Altunkaynak-Kopra-Yilan-2.4.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kopra-Yilan-2.3
-          path: Altunkaynak-Kopra-Yilan-2.3.apk
+          name: Kopra-Yilan-2.4
+          path: Altunkaynak-Kopra-Yilan-2.4.apk
