@@ -40,3 +40,39 @@
 .boost b{font-size:9px}
 .boost span{font-size:22px}
 .grain{display:none}
+
+
+/* V1.3 responsive menu */
+.menu-wrap{
+ width:100%!important;
+ max-width:900px!important;
+ min-width:0!important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+}
+.menu-wrap>*{
+ min-width:0!important;
+ max-width:100%!important;
+}
+.picker,.species-list{
+ min-width:0!important;
+ width:100%!important;
+ max-width:100%!important;
+}
+.species-card{flex-shrink:0}
+.play{
+ width:100%!important;
+ color:#14220d!important;
+ font-size:16px!important;
+ min-height:44px!important;
+}
+@media(max-height:500px) and (orientation:landscape){
+ .overlay{padding:8px!important}
+ .menu-wrap{gap:7px!important}
+ .hero,.hero-content{min-height:180px!important}
+ .hero h1{font-size:45px!important}
+ .hero-content{padding:12px!important}
+ .picker{padding:10px!important}
+ .species-card{height:88px!important}
+ .brand img{width:25px;height:25px}
+ .hint{font-size:10px}
+}
