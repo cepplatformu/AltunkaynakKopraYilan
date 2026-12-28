@@ -28,17 +28,22 @@ function createBodyRenderer(){
  varying vec2 v;
  varying vec3 n;
  uniform sampler2D skin;
+ uniform float time;
  void main(){
   vec3 N=normalize(n);
   vec3 L=normalize(vec3(-.45,-.65,.85));
   vec2 st=vec2(.5+.24*sin(v.x),.5+.55*v.y);
   vec3 color=texture2D(skin,st).rgb;
-  float gloss=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),22.);
-  gl_FragColor=vec4(color*(.48+.78*max(0.,dot(N,L)))+.17*gloss,1.);
+  float spec=max(0.,dot(N,normalize(L+vec3(0.,0.,1.))));
+  float scales=.82+.18*cos(19.*v.x+3.*cos(42.*v.y));
+  float glint=.75+.25*sin(v.x*1.6-time*2.2);
+  float gloss=(.13*pow(spec,9.)+.32*pow(spec,52.))*scales*glint;
+  gl_FragColor=vec4(color*(.48+.78*max(0.,dot(N,L)))+vec3(1.,.97,.88)*gloss,1.);
  }`);
  gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
+ const time=gl.getUniformLocation(program,"time");
  const bounds=gl.getUniformLocation(program,'bounds');
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
  for(const [key,size,offset] of [['position',2,0],['uv',2,8],['normal',3,16]]){
@@ -101,6 +106,7 @@ function createBodyRenderer(){
   gl.enable(gl.SCISSOR_TEST);
   gl.scissor(0,0,w,h);
   gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(time,(t*.001)%314.159265);
   gl.uniform4f(bounds,left,top,width,height);
   gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,k),gl.DYNAMIC_DRAW);
   gl.drawElements(gl.TRIANGLES,(count-1)*sides*6,gl.UNSIGNED_SHORT,0);

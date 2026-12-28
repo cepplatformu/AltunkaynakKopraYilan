@@ -747,6 +747,33 @@ const reach=r+20+magnet;
 function onScreen(x,y,pad=80){return Math.abs(x-camera.x)<W/2/camera.zoom+pad&&Math.abs(y-camera.y)<H/2/camera.zoom+pad}
 
 
+// All 216 head views share the same snout at (337,128) on a 384x256 image.
+const mouthX=(337/384-.5)*4.8;
+const litHead=document.createElement('canvas');
+litHead.width=192;
+litHead.height=128;
+const hc=litHead.getContext('2d');
+function paintHead(head,r,angle,t){
+ const a=angle+2.18;
+ const x=107+27*Math.cos(a)+4*Math.sin(t*.003);
+ const y=64-32*Math.sin(a);
+ hc.clearRect(0,0,192,128);
+ hc.drawImage(head,0,0,192,128);
+ hc.save();
+ hc.globalCompositeOperation='source-atop';
+ hc.translate(x,y);
+ hc.rotate(-angle-.55);
+ hc.scale(1,.38);
+ const shine=hc.createRadialGradient(0,0,0,0,0,51);
+ shine.addColorStop(0,'rgba(255,249,219,.31)');
+ shine.addColorStop(.34,'rgba(235,246,255,.14)');
+ shine.addColorStop(1,'rgba(198,223,255,0)');
+ hc.fillStyle=shine;
+ hc.fillRect(-51,-51,102,102);
+ hc.restore();
+ ctx.drawImage(litHead,-r*2.4,-r*1.6,r*4.8,r*3.2);
+}
+
 function drawSnake(s,t){
  if(!s.alive)return;
 
@@ -861,15 +888,17 @@ function drawSnake(s,t){
  }
 
  if(!onScreen(s.x,s.y,r*5))return;
- ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);ctx.shadowColor='#081108';ctx.shadowBlur=0;ctx.shadowOffsetY=4;const view=clamp(Math.round(4+4*Math.sin(s.angle)),0,8);const head=s.spec.headViews?.[view]||s.spec.head;ctx.drawImage(head,-r*2.4,-r*1.6,r*4.8,r*3.2);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
- 
+ ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
+ const view=clamp(Math.round(4+4*Math.sin(s.angle)),0,8);
+ const head=s.spec.headViews?.[view]||s.spec.head;
+ // Paint the root beneath the snout so it stays hidden while retracting.
  const phase=(t+s.x*.7)%2200;
  if(phase<520){
   const extension=Math.sin(phase/520*Math.PI);
-  const base=r*1.05;
+  const base=r*(mouthX-.035);
   const length=r*1.45*extension;
   const fork=length*.28;
-  const wave=Math.sin(t/42)*r*.07;
+  const wave=Math.sin(t/42)*r*.07*extension;
 
   ctx.lineCap='round';
   ctx.strokeStyle='#39121e';
@@ -896,7 +925,10 @@ function drawSnake(s,t){
   );
   ctx.stroke();
  }
-ctx.restore();
+ ctx.shadowColor='#081108';
+ ctx.shadowOffsetY=4;
+ paintHead(head,r,s.angle,t);
+ ctx.restore();
  ctx.font=(s.player?'800 ':'600 ')+Math.max(11,12/camera.zoom)+'px system-ui';ctx.textAlign='center';ctx.fillStyle=s.player?'#dbff9d':'#eef1d5';ctx.strokeStyle='#122010';ctx.lineWidth=3;const name=s.player?'SEN':s.spec.name;ctx.strokeText(name,s.x,s.y-r*2.8);ctx.fillText(name,s.x,s.y-r*2.8);
 }
 
