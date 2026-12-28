@@ -794,7 +794,7 @@ function drawSnake(s,t){
   if(!onScreen(midX,midY,r*3+distance*.5))
    continue;
 
-  const frac=i/Math.max(1,total-1);
+  const frac=(i-s.from)/Math.max(1,total-s.from-1);
   const rr=r*clamp(frac*7,.22,1);
 
   ctx.strokeStyle='#071108a0';
@@ -804,6 +804,7 @@ function drawSnake(s,t){
   ctx.lineTo(n.x+2,n.y+5);
   ctx.stroke();
 
+  if(drawBody3D && total-s.from<=4097)continue;
   ctx.strokeStyle=s.spec.color;
   ctx.lineWidth=rr*2;
   ctx.beginPath();
@@ -812,6 +813,9 @@ function drawSnake(s,t){
   ctx.stroke();
  }
 
+ let rendered=false;
+ try{if(drawBody3D)rendered=drawBody3D(s,r,t)}catch(error){console.warn(error);drawBody3D=null}
+ if(!rendered){
  let carry=0;
 
  for(let i=s.from;i<total-1;i++){
@@ -825,7 +829,7 @@ function drawSnake(s,t){
 
   if(distance<.001)continue;
 
-  const frac=i/Math.max(1,total-1);
+  const frac=(i-s.from)/Math.max(1,total-s.from-1);
   const rr=r*clamp(frac*7,.22,1);
   const angle=Math.atan2(dy,dx);
 
@@ -853,6 +857,7 @@ function drawSnake(s,t){
 
   carry=(carry-distance)%spacing;
   if(carry<0)carry+=spacing;
+ }
  }
 
  if(!onScreen(s.x,s.y,r*5))return;
