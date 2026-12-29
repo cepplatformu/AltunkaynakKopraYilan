@@ -1254,21 +1254,21 @@ soundEffect=function(type,f){
 
   src.buffer=noiseBuffer;
   filter.type='bandpass';
-  filter.frequency.value=egg?3200:fish?550:kind==='meat'?280:1050;
-  filter.Q.value=egg?1.1:.65;
+  filter.frequency.value=(egg?1450:fish?720:kind==='meat'?420:920)*(0.92+Math.random()*.16);
+  filter.Q.value=.85;
 
   gain.gain.setValueAtTime(.001,t);
-  gain.gain.linearRampToValueAtTime(.23,t+.012);
-  gain.gain.exponentialRampToValueAtTime(.035,t+.075);
-  gain.gain.linearRampToValueAtTime(.12,t+.11);
-  gain.gain.exponentialRampToValueAtTime(.001,t+.28);
+  gain.gain.linearRampToValueAtTime(.035,t+.018);
+  gain.gain.exponentialRampToValueAtTime(.012,t+.045);
+  gain.gain.linearRampToValueAtTime(.018,t+.065);
+  gain.gain.exponentialRampToValueAtTime(.001,t+.13);
 
   src.connect(filter);
   filter.connect(gain);
   gain.connect(ac.destination);
-  src.start(t,Math.random()*.5,.3);
+  src.start(t,Math.random()*.5,.15);
 
-  cinematicNote(egg?180:75,.17,.045,'sine');
+  cinematicNote((egg?440:fish?340:kind==='meat'?240:380)*(0.94+Math.random()*.12),.09,.018,'sine');
  }catch(e){}
 };
 
