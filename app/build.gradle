@@ -5,7 +5,7 @@ android {
     namespace 'com.altunkaynak.koprayilan'
     compileSdk 35
     defaultConfig {
-        applicationId "com.altunkaynak.koprayilan.v3"
+        applicationId "com.altunkaynak.koprayilan.v4"
         minSdk 24
         targetSdk 35
         versionCode 37
