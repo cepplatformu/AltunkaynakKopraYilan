@@ -6,9 +6,10 @@ let W=innerWidth,H=innerHeight,dpr=1, species=[], prey=[], selected=0, catalog=[
 try{best=Number(localStorage.getItem('kopra.best')||0);sound=localStorage.getItem('kopra.sound')!=='off'}catch(e){}
 const nf=n=>Math.round(n).toLocaleString('tr-TR'), lengthText=s=>(s.length*STEP/100).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})+' m';
 function saveBest(){if(player&&state!=='demo'&&player.score>best){best=player.score;try{localStorage.setItem('kopra.best',best)}catch(e){}} $('menuBest').textContent=nf(best)}
+let quality=1,slowFrames=0,fastFrames=0;
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(
- devicePixelRatio||1,1.5,
- Math.sqrt(1500000/Math.max(1,W*H))
+ (devicePixelRatio||1)*quality,2.5*quality,
+ quality*Math.sqrt(3200000/Math.max(1,W*H))
 );cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);terrainPattern=null}
 addEventListener('resize',resize);resize();
 function canvas(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a}
@@ -292,6 +293,52 @@ function makeTerrain(){
  return a;
 }
 terrain=makeTerrain();
+const baseTerrain=terrain;
+const levels=['Klasik','Yosun','Çayır','Patika','Sık çim'];
+let ground=0,requested=0;
+async function chooseGround(id){
+ const token=++requested;
+ let tile=baseTerrain;
+ if(id){
+  const im=await image('assets/grounds/'+id+'.jpg');
+  if(token!==requested)return;
+  if(!im){toast('Zemin açılamadı');return}
+  tile=document.createElement('canvas');
+  const w=Math.min(640,im.width),h=Math.round(w*im.height/im.width);
+  tile.width=w*2;tile.height=h*2;
+  const c=tile.getContext('2d');
+  for(const x of [-1,1])for(const y of [-1,1]){
+   c.setTransform(x,0,0,y,w,h);
+   c.drawImage(im,0,0,w,h);
+  }
+  c.resetTransform();
+  c.fillStyle='rgba(5,16,9,.24)';
+  c.fillRect(0,0,tile.width,tile.height);
+ }
+ terrain=tile;ground=id;terrainPattern=null;
+ $('ground').textContent='Zemin · '+levels[id]+' ▾';
+ try{localStorage.setItem('kopraGround',id)}catch{}
+}
+function groundMenu(){
+ const box=document.createElement('div');
+ box.className='ground-options';
+ const close=()=>$('dialog').classList.add('hidden');
+ const resume=()=>{close();if(state==='paused')state='play'};
+ levels.forEach((title,i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=title;
+  btn.setAttribute('aria-pressed',i===ground);
+  if(i)btn.style.backgroundImage='linear-gradient(transparent,#061209dd),url(assets/grounds/'+i+'.jpg)';
+  btn.onclick=()=>{chooseGround(i);resume()};
+  box.append(btn);
+ });
+ dialog('ARENA','Zemin seç',box,[['Geri',()=>{if(state==='paused'){state='play';pause()}else close()}]]);
+}
+$('ground').onclick=groundMenu;
+let savedGround=0;
+try{savedGround=Number(localStorage.getItem('kopraGround'))}catch{}
+chooseGround(levels[savedGround]?savedGround:0);
+
 function image(src){return new Promise((resolve)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=src})}
 const cover=(c,im,x,y,w,h,sx=0.5,sy=0.5,zoom=1)=>{if(!im)return;const scale=Math.max(w/im.width,h/im.height)*zoom,sw=w/scale,sh=h/scale;const xx=clamp(im.width*sx-sw/2,0,Math.max(0,im.width-sw)),yy=clamp(im.height*sy-sh/2,0,Math.max(0,im.height-sh));c.drawImage(im,xx,yy,sw,sh,x,y,w,h)};
 function scalePattern(c,w,h,base){c.fillStyle=base;c.fillRect(0,0,w,h);for(let y=-7;y<h+10;y+=8){for(let x=-9;x<w+10;x+=11){let xx=x+((Math.floor(y/8)%2===0)?5:0);c.beginPath();c.moveTo(xx,y);c.quadraticCurveTo(xx+5,y-5,xx+11,y);c.quadraticCurveTo(xx+6,y+8,xx,y);c.fillStyle='rgba(0,0,0,'+rand(.06,.21)+')';c.fill();c.strokeStyle='rgba(236,224,168,.12)';c.lineWidth=.8;c.stroke()}}}
@@ -413,19 +460,44 @@ hc.closePath();hc.clip();hc.translate(-57,-52);scalePattern(hc,114,104,s.color);
  for(const side of [-1,1]){hc.fillStyle='#1e1608';hc.beginPath();hc.ellipse(21,side*10,5,3.7,side*.25,0,TAU);hc.fill();hc.fillStyle='#d79e40';hc.beginPath();hc.ellipse(21.5,side*9.7,3.4,2.5,0,0,TAU);hc.fill();hc.fillStyle='#14120b';hc.beginPath();hc.ellipse(22,side*9.7,1.9,1.9,0,0,TAU);hc.fill();hc.fillStyle='#fff5d0';hc.beginPath();hc.arc(20.9,side*9.9,.8,0,TAU);hc.fill();hc.fillStyle='#221a10';hc.beginPath();hc.arc(32,side*3.1,1.15,0,TAU);hc.fill()}
  s.head=h;
 }
-function foodSprite(p){const a=canvas(64,64),c=a.getContext('2d');c.save();c.beginPath();c.ellipse(32,32,30,29,0,0,TAU);c.clip();c.fillStyle='#b7b28e';c.fillRect(0,0,64,64);cover(c,p.im,0,0,64,64);c.restore();c.strokeStyle='#f1f0ca65';c.lineWidth=1.2;c.beginPath();c.ellipse(32,32,30,29,0,0,TAU);c.stroke();return a}
 function safeSpawn(){return {x:rand(230,world-230),y:rand(230,world-230)}}
 
 function radius(s){
  return 11*Math.pow(
  Math.max(1,(s.visibleLength??s.length)/START),.40);
 }
-function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?138:rand(105,132),target:null,invincible:performance.now()+6000,kills:0,boostTime:0}}
+function newSnake(spec,x,y,p=false,l=START){const angle=rand(-Math.PI,Math.PI),points=[];for(let i=l-1;i>=0;i--)points.push({x:x-Math.cos(angle)*i*STEP,y:y-Math.sin(angle)*i*STEP});return {spec,x,y,angle,desired:angle,points,from:0,rest:0,score:0,length:l,player:p,alive:true,turnTimer:0,speed:p?138:115+species.indexOf(spec)%5*11,target:null,invincible:performance.now()+6000,kills:0,boostTime:0}}
 function spawnFood(x,y,type=null,meat=false,sp=null,value=0){if(!meat){type=type===null?Math.floor(rand(0,prey.length)):type;if(!prey[type])return}food.push({x:clamp(x,28,world-28),y:clamp(y,28,world-28),type,meat,sp,value:value||(type===0?8:type===1?13:type===2?11:10),r:meat?rand(10,18):rand(13,18),rot:rand(-Math.PI,Math.PI),phase:rand(0,TAU),born:performance.now()})}
-function resetArena(demo=false){food=[];bots=[];ashes=[];particles=[];totalKills=0;const spec=species[selected]||species[0];player=newSnake(spec,center,center,true);player.angle=aim=0;player.points=Array.from({length:START},(_,i)=>({x:center-(START-1-i)*STEP,y:center}));player.invincible=performance.now()+4500;for(let i=0;i<420;i++){const p=safeSpawn();spawnFood(p.x,p.y)}
+function mixedRivals(){
+ const pool=species.filter((s,i)=>i!==selected);
+ const groups=[pool.filter(s=>s.classic===undefined),pool.filter(s=>s.classic!==undefined)];
+ return Array.from({length:23},(_,i)=>{
+  const group=groups[i%2];
+  return group.splice(Math.floor(Math.random()*group.length),1)[0];
+ });
+}
+function resetArena(demo=false){world=6500;center=world/2;food=[];bots=[];ashes=[];particles=[];totalKills=0;const spec=species[selected]||species[0];player=newSnake(spec,center,center,true);player.angle=aim=0;player.points=Array.from({length:START},(_,i)=>({x:center-(START-1-i)*STEP,y:center}));player.invincible=performance.now()+4500;for(let i=0;i<420;i++){const p=safeSpawn();spawnFood(p.x,p.y)}
  // Nearby food invites immediate exploration.
  for(let i=0;i<36;i++){const a=i*.77, r=rand(90,480);spawnFood(center+Math.cos(a)*r,center+Math.sin(a)*r)}
- for(let i=0;i<species.length-1;i++){const a=i*TAU/(species.length-1),r=rand(510,1850);let x=clamp(center+Math.cos(a)*r,260,world-260),y=clamp(center+Math.sin(a)*r,260,world-260);const s=newSnake(species[(i+selected+1)%species.length],x,y,false,Math.floor(rand(27,89)));s.score=Math.round((s.length-START)*2);bots.push(s)}
+ mixedRivals().forEach((spec,i)=>{
+  const a=i*TAU/23+rand(-.05,.05);
+  const big=i%5===0;
+  const range=big?rand(740,1240):rand(490,1840);
+  const x=center+Math.cos(a)*range,y=center+Math.sin(a)*range;
+  const length=Math.floor(big?rand(126,211):rand(32,83));
+  const s=newSnake(spec,x,y,false,length);
+  // Point the snout inward and keep the entire tail outside the starting area.
+  s.angle=s.desired=a+Math.PI;
+  s.points.forEach((p,k)=>{
+   p.x=x+(length-1-k)*STEP*Math.cos(a);
+   p.y=y+(length-1-k)*STEP*Math.sin(a);
+  });
+  s.score=(length-START)*2;
+  bots.push(s);
+  for(const d of [76,143]){
+   spawnFood(x-Math.cos(a)*d,y-Math.sin(a)*d);
+  }
+ });
  camera.x=player.x;camera.y=player.y;camera.zoom=1;startTime=performance.now();boost=false;keys={};mouseAim=false;lastHud=0;saveBest();updateHud();
 }
 function soundEffect(type){if(!sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type==='eat'?'sine':'triangle';o.frequency.setValueAtTime(type==='eat'?300:type==='burn'?110:175,t);o.frequency.exponentialRampToValueAtTime(type==='eat'?500:48,t+.13);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.19)}catch(e){}}
@@ -444,13 +516,20 @@ function ai(s,dt,all){
  let ax=0,ay=0,danger=false;
  s.hunting=false;
 
- const lookX=s.x+Math.cos(s.angle)*(180+r);
- const lookY=s.y+Math.sin(s.angle)*(180+r);
+ const look=2*r+s.speed*.72;
+ const lookX=s.x+Math.cos(s.angle)*look;
+ const lookY=s.y+Math.sin(s.angle)*look;
 
  for(const o of all){
   if(o===s||!o.alive)continue;
 
-  const safe=r+radius(o)+210;
+  const safe=r+radius(o)+85;
+  const futureX=o.x+Math.cos(o.angle)*o.speed*.55;
+  const futureY=o.y+Math.sin(o.angle)*o.speed*.55;
+  if(Math.hypot(lookX-futureX,lookY-futureY)<safe){
+   const side=(futureX-s.x)*Math.sin(s.angle)-(futureY-s.y)*Math.cos(s.angle)>=0?1:-1;
+   ax-=side*Math.sin(s.angle)*4;ay+=side*Math.cos(s.angle)*4;danger=true;
+  }
 
   for(let i=o.points.length-1;i>=0;i-=Math.max(6,Math.floor(o.points.length/100))){
    const p=o.points[i];
@@ -467,7 +546,7 @@ function ai(s,dt,all){
   }
  }
 
- const margin=r+240;
+ const margin=3*r+s.speed*1.25;
 
  if(s.x<margin||s.y<margin||
     s.x>world-margin||s.y>world-margin){
@@ -481,10 +560,13 @@ function ai(s,dt,all){
  }
 
  let target=null,best=Infinity;
+ const hx=Math.cos(s.angle),hy=Math.sin(s.angle);
 
  for(const f of food){
   const dx=f.x-s.x,dy=f.y-s.y;
-  const d2=(dx*dx+dy*dy)/(f.meat?2:1);
+  const squared=dx*dx+dy*dy;
+  const facing=(dx*hx+dy*hy)/Math.sqrt(1+squared);
+  const d2=(squared+r*r)*(1.45-facing)/(f.meat?2.2:1);
   if(d2<best){
    best=d2;
    target=f;
@@ -493,11 +575,12 @@ function ai(s,dt,all){
 
  if(target){
   s.desired=Math.atan2(target.y-s.y,target.x-s.x);
-  s.hunting=true;
+  s.hunting=Math.abs(angleDiff(s.desired,s.angle))<.54&&dist(s,target)>r*1.5;
  }
 }
 
 function move(s,dt){
+ s.lastNose=nose(s);
  const pts=s.points;
 
  if(!s.trail){
@@ -510,17 +593,18 @@ function move(s,dt){
  }
 
  const trail=s.trail;
- const turn=(s.player?3.6:3.0)/
+ const turn=(s.player?3.6:4.1)/
 Math.pow(Math.max(1,radius(s)/11),.85);
 
- s.angle+=clamp(
-  angleDiff(s.desired,s.angle),
-  -turn*dt,turn*dt
- );
+ const desiredRate=clamp(angleDiff(s.desired,s.angle)*12,-turn,turn);
+ s.rate=(s.rate||0)+(desiredRate-(s.rate||0))*(1-Math.exp(-22*dt));
+ s.angle+=s.rate*dt;
 
- const speed=s.speed*
- (s.player?(boost?2.15:1):1);
+ const chase=s.hunting?1.35+.06*(s.spec.index%4):1;
+ s.pace=(s.pace||1)+(chase-(s.pace||1))*Math.min(1,dt*6);
+ const speed=s.speed*(s.player?(boost?2.15:1):s.pace);
 
+ animateGait(s,speed,dt);
  s.prevX=s.x;
  s.prevY=s.y;
 
@@ -552,11 +636,12 @@ Math.pow(Math.max(1,radius(s)/11),.85);
  );
 
  const spacing=bodyLength/(count-1);
+ s.spacing=spacing;
 
  while(pts.length<count)
-  pts.unshift({x:pts[0].x,y:pts[0].y});
+  pts.push({x:0,y:0});
 
- while(pts.length>count)pts.shift();
+ pts.length=count;
 
  let j=trail.length-1;
  let newer={x:s.x,y:s.y,d:s.travel};
@@ -580,6 +665,25 @@ Math.pow(Math.max(1,radius(s)/11),.85);
   pts[i].y=older.y+(newer.y-older.y)*f;
  }
 
+ // Lock the neck to the head, then smoothly rejoin the recorded trail.
+ const neck=radius(s),dx=Math.cos(s.angle),dy=Math.sin(s.angle);
+ for(let i=count-1;i>=0;i--){
+  const d=(count-1-i)*spacing;
+  if(d>=3.6*neck)break;
+  const v=clamp((d/neck-1.5)/2.1,0,1),weight=1-v*v*(3-2*v);
+  pts[i].x+=(s.x-d*dx-pts[i].x)*weight;
+  pts[i].y+=(s.y-d*dy-pts[i].y)*weight;
+ }
+ // Keep the visible wave and collision path together.
+ const prev={...pts[0]};
+ for(let i=1;i<count-1;i++){
+  const d=(count-1-i)*spacing;
+  const a=prev,b=pts[i+1],len=Math.hypot(b.x-a.x,b.y-a.y)||1;
+  const wave=s.waveAmp*neck*Math.sin(d/(s.period*neck)-s.waveTime)*clamp((d/neck-1.6)/4,0,1);
+  const ox=(a.y-b.y)*wave/len,oy=(b.x-a.x)*wave/len;
+  prev.x=pts[i].x;prev.y=pts[i].y;
+  pts[i].x+=ox;pts[i].y+=oy;
+ }
  const keep=s.travel-bodyLength-120;
 
  while(s.trailStart<trail.length-2&&
@@ -587,10 +691,74 @@ Math.pow(Math.max(1,radius(s)/11),.85);
   s.trailStart++;
  }
 
- if(s.trailStart>1024){
+ // Thin older samples without discarding the tail or limiting earned length.
+ if(trail.length-s.trailStart>6144){
+  const reduced=[trail[s.trailStart]];
+  for(let i=s.trailStart+1;i<trail.length-512;i++){
+   if(trail[i].d-reduced[reduced.length-1].d>=bodyLength/3500)reduced.push(trail[i]);
+  }
+  s.trail=reduced.concat(trail.slice(-512));s.trailStart=0;
+ }else if(s.trailStart>1024){
   s.trail=trail.slice(s.trailStart);
   s.trailStart=0;
  }
+}
+
+// Test the snout path, never the attacking head's centre or sides.
+function nose(s){
+ const reach=radius(s)*mouthX;
+ return {x:s.x+Math.cos(s.angle)*reach,y:s.y+Math.sin(s.angle)*reach};
+}
+function hitTest(all,now,demo){
+ const hits=new Map(),targets=[];
+ for(const s of all){
+  if(!s.alive)continue;
+  const n=nose(s);
+  if(n.x<=0||n.y<=0||n.x>=world||n.y>=world){
+   if(demo&&s.player){s.desired=Math.atan2(center-s.y,center-s.x);continue}
+   hits.set(s,null);continue;
+  }
+  if(now<s.invincible||demo&&s.player)continue;
+  const last=s.lastNose||n;
+  const steps=Math.max(1,Math.min(16,Math.ceil(dist(n,last)/3)));
+  targets.push({s,n,last,steps});
+ }
+ for(const o of all){
+  if(!o.alive||now<o.invincible||demo&&o.player)continue;
+  const r=radius(o),cs=Math.cos(o.angle),sn=Math.sin(o.angle),pts=o.points;
+  for(const {s,n,last,steps} of targets){
+   if(s===o||hits.has(s))continue;
+   for(let k=1;k<=steps;k++){
+    const x=last.x+(n.x-last.x)*k/steps-o.x,y=last.y+(n.y-last.y)*k/steps-o.y;
+    const forward=(x*cs+y*sn)/r,side=(y*cs-x*sn)/r;
+    if(((forward-.28)/(mouthX-.28))**2+side*side<=1){hits.set(s,o);break}
+   }
+  }
+  // Reject whole runs of distant segments before doing capsule tests.
+  for(let i=1;i<pts.length;i+=24){
+   const end=Math.min(i+23,pts.length-1);
+   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+   for(let j=i-1;j<=end;j++){
+    const p=pts[j];
+    left=Math.min(left,p.x);right=Math.max(right,p.x);
+    top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
+   }
+   for(const {s,n,last,steps} of targets){
+    if(s===o||hits.has(s)||Math.max(n.x,last.x)<left-r||Math.min(n.x,last.x)>right+r||
+       Math.max(n.y,last.y)<top-r||Math.min(n.y,last.y)>bottom+r)continue;
+    for(let j=i;j<=end&&!hits.has(s);j++){
+     const a=pts[j-1],b=pts[j],dx=b.x-a.x,dy=b.y-a.y;
+     const rr=r*(.08+.92*Math.min(1,j*5/(pts.length-1)));
+     for(let k=1;k<=steps;k++){
+      const x=last.x+(n.x-last.x)*k/steps-a.x,y=last.y+(n.y-last.y)*k/steps-a.y;
+      const f=clamp((x*dx+y*dy)/(dx*dx+dy*dy||1),0,1);
+      if((x-f*dx)**2+(y-f*dy)**2<=rr*rr){hits.set(s,o);break}
+     }
+    }
+   }
+  }
+ }
+ return hits;
 }
 
 function physics(dt){
@@ -603,7 +771,7 @@ function physics(dt){
  if(size>world*1.15){
   world=size;
   center=world/2;
-  for(let i=0;i<120;i++){
+  for(let i=0;i<120&&food.length<1500;i++){
    const p=safeSpawn();
    spawnFood(p.x,p.y);
   }
@@ -611,39 +779,8 @@ function physics(dt){
 }
 const now=performance.now(),demo=state==='demo';const all=[player,...bots];
  if(player.alive){if(demo)ai(player,dt,all);else{let vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(vx||vy)aim=Math.atan2(vy,vx);player.desired=aim;}move(player,dt)}
- for(let i=0;i<bots.length;i++){let s=bots[i];if(!s.alive){if(now>s.respawn){const p=safeSpawn();if(dist(p,player)<350)continue;bots[i]=newSnake(s.spec,p.x,p.y,false,Math.floor(rand(29,65)))}continue}if(frame%18===i%18)ai(s,dt*18,all);move(s,dt)}
- // Spatial index: collision checks query only nearby body points, irrespective of total length.
- 
- const headHits=new Map();
-
- for(let i=0;i<all.length;i++){
-  const a=all[i];
-  if(!a.alive)continue;
-
-  for(let j=i+1;j<all.length;j++){
-   const b=all[j];
-   if(!b.alive)continue;
-   if(demo&&(a.player||b.player))continue;
-
-   const ax=a.x+Math.cos(a.angle)*radius(a)*.65;
-   const ay=a.y+Math.sin(a.angle)*radius(a)*.65;
-   const bx=b.x+Math.cos(b.angle)*radius(b)*.65;
-   const by=b.y+Math.sin(b.angle)*radius(b)*.65;
-
-   const rr=(radius(a)+radius(b))*.85;
-
-   if((ax-bx)**2+(ay-by)**2<rr*rr){
-    headHits.set(a,b);
-    headHits.set(b,a);
-   }
-  }
- }
-
- for(const [a,b] of headHits){
-  die(a,b);
- }
-
- 
+ for(let i=0;i<bots.length;i++){let s=bots[i];if(!s.alive){if(now>s.respawn){const p=safeSpawn();if(dist(p,player)<350)continue;bots[i]=newSnake(s.spec,p.x,p.y,false,Math.floor(rand(29,65)))}continue}if(frame%4===i%4)ai(s,dt*4,all);move(s,dt)}
+ for(const [victim,other] of hitTest(all,now,demo))die(victim,other);
  const foodCell=Math.max(128,Math.ceil(radius(player)*2));
  const foodGrid=new Map();
  const eaten=new Set();
@@ -656,36 +793,10 @@ const now=performance.now(),demo=state==='demo';const all=[player,...bots];
   foodGrid.get(k).push(f);
  }
 
- const cell=Math.max(62,
-
-...all.map(s=>radius(s)*2+20)),grid=new Map();
- for(const s of all)if(s.alive){const r=radius(s);for(let i=s.points.length-1;i>=s.from;i-=3){const p=s.points[i];const key=Math.floor(p.x/cell)+','+Math.floor(p.y/cell);if(!grid.has(key))grid.set(key,[]);grid.get(key).push({
-p,s,i,
-r:r*clamp(i/Math.max(1,s.points.length-1)*7,.22,1)
-})}}
- for(const s of all){if(!s.alive)continue;const r=radius(s);if(s.x<r||s.y<r||s.x>world-r||s.y>world-r){if(demo&&s.player){s.desired=Math.atan2(center-s.y,center-s.x);s.x=clamp(s.x,r,world-r);s.y=clamp(s.y,r,world-r)}else die(s,null);continue}
- if(now>s.invincible&&!(demo&&s.player)){const ix=Math.floor(s.x/cell),iy=Math.floor(s.y/cell);let hit=null;
-  for(let dx=-1;dx<=1&&!hit;dx++)for(let dy=-1;dy<=1&&!hit;dy++){for(const b of grid.get((ix+dx)+','+(iy+dy))||[]){if(b.s===s||!b.s.alive||now<b.s.invincible)continue;const bx=b.p.x-s.x;
-const by=b.p.y-s.y;
-const forward=bx*Math.cos(s.angle)+by*Math.sin(s.angle);
-if(forward<-r*.35)continue;
-
-const previous={x:s.prevX??s.x,y:s.prevY??s.y};
-const hitRadius=r*.62+b.r*.85;
-
-if(dist(s,b.p)<hitRadius){
- hit=b;
- break;
-}}}
-
- if(hit){
-  die(s,hit.s);
-  continue;
- }
- }
-
- 
-const growth=Math.max(1,s.length/START);
+ for(const s of all){
+ if(!s.alive)continue;
+ const r=radius(s);
+ const growth=Math.max(1,s.length/START);
 const magnet=s.player
  ? r*Math.log2(growth)*1.6
  : 0;
@@ -739,7 +850,11 @@ const reach=r+20+magnet;
   food=food.filter(f=>!eaten.has(f));
  }
 
- // Remove abandoned prey from defeated opponents after two minutes, to maintain performance.
+ if(frame%120===0 || food.length>2000){
+  let scraps=0;
+  food.reverse();
+  food=food.filter(f=>!f.meat||(now-f.born<120000&&scraps++<700)).reverse();
+ }
  
  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
  for(let i=ashes.length-1;i>=0;i--){ashes[i].life-=dt;if(ashes[i].life<=0)ashes.splice(i,1)}
@@ -747,12 +862,13 @@ const reach=r+20+magnet;
 function onScreen(x,y,pad=80){return Math.abs(x-camera.x)<W/2/camera.zoom+pad&&Math.abs(y-camera.y)<H/2/camera.zoom+pad}
 
 
-// All 216 head views share the same snout at (337,128) on a 384x256 image.
+// All 34 heads share the same snout at (337,128) on a 384x256 image.
 const mouthX=(337/384-.5)*4.8;
 const litHead=document.createElement('canvas');
-litHead.width=192;
-litHead.height=128;
+litHead.width=384;
+litHead.height=256;
 const hc=litHead.getContext('2d');
+hc.scale(2,2);
 function paintHead(head,r,angle,t){
  const a=angle+2.18;
  const x=107+27*Math.cos(a)+4*Math.sin(t*.003);
@@ -771,6 +887,13 @@ function paintHead(head,r,angle,t){
  hc.fillStyle=shine;
  hc.fillRect(-51,-51,102,102);
  hc.restore();
+ // Fade only the back edge into the continuous neck.
+ hc.save();
+ hc.globalCompositeOperation='destination-in';
+ const blend=hc.createLinearGradient(25,0,68,0);
+ blend.addColorStop(0,'transparent');blend.addColorStop(1,'black');
+ hc.fillStyle=blend;hc.fillRect(0,0,192,128);
+ hc.restore();
  ctx.drawImage(litHead,-r*2.4,-r*1.6,r*4.8,r*3.2);
 }
 
@@ -783,7 +906,7 @@ function drawSnake(s,t){
  const step=Math.max(3,r*.42);
 
  ctx.imageSmoothingEnabled=true;
- ctx.imageSmoothingQuality='medium';
+ ctx.imageSmoothingQuality='high';
 
  let budget=1800;
 
@@ -831,7 +954,7 @@ function drawSnake(s,t){
   ctx.lineTo(n.x+2,n.y+5);
   ctx.stroke();
 
-  if(drawBody3D && total-s.from<=4097)continue;
+  if(drawBody3D && (s.player||quality>.61) && total-s.from<=4097)continue;
   ctx.strokeStyle=s.spec.color;
   ctx.lineWidth=rr*2;
   ctx.beginPath();
@@ -841,7 +964,7 @@ function drawSnake(s,t){
  }
 
  let rendered=false;
- try{if(drawBody3D)rendered=drawBody3D(s,r,t)}catch(error){console.warn(error);drawBody3D=null}
+ try{if(drawBody3D&&(s.player||quality>.61))rendered=drawBody3D(s,r,t)}catch(error){console.warn(error);drawBody3D=null}
  if(!rendered){
  let carry=0;
 
@@ -890,7 +1013,13 @@ function drawSnake(s,t){
  if(!onScreen(s.x,s.y,r*5))return;
  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
  const view=clamp(Math.round(4+4*Math.sin(s.angle)),0,8);
- const head=s.spec.headViews?.[view]||s.spec.head;
+ const views=s.spec.headViews;
+ if(views&&views[view]===undefined){
+  const spec=s.spec;
+  views[view]=null;
+  image('head3d/'+spec.classic+'-'+view+'.png').then(im=>views[view]=im);
+ }
+ const head=views?.[view]||s.spec.head;
  // Paint the root beneath the snout so it stays hidden while retracting.
  const phase=(t+s.x*.7)%2200;
  if(phase<520){
@@ -938,7 +1067,7 @@ function grassHash(x,y){
 }
 
 function livingGrass(t,front){
- const cell=65;
+ const cell=Math.max(65,32/camera.zoom);
  const left=Math.max(0,Math.floor(
  (camera.x-W/2/camera.zoom)/cell
  ));
@@ -967,7 +1096,7 @@ function livingGrass(t,front){
   if(nearby.length>=240)break;
  }
 
- let budget=220;
+ let budget=Math.floor(220*quality);
 
  for(let gx=left;gx<=right;gx++){
   for(let gy=top;gy<=bottom;gy++){
@@ -1025,8 +1154,10 @@ function livingGrass(t,front){
 
 function render(t,dt){
  if(!player||!terrain){ctx.fillStyle='#263b24';ctx.fillRect(0,0,W,H);return}
- const targetZoom=Math.max(.62,
-0.96/Math.pow(Math.max(1,player.length/START),.38));camera.zoom+=(targetZoom-camera.zoom)*Math.min(1,dt*3);camera.x+=(player.x-camera.x)*Math.min(1,dt*12);camera.y+=(player.y-camera.y)*Math.min(1,dt*12);
+ const targetZoom=.96/Math.pow(Math.max(1,player.visibleLength/START||1),.235);
+ const delta=(targetZoom-camera.zoom)*(1-Math.exp(-dt*.55));
+ camera.zoom+=clamp(delta,-camera.zoom*dt*.045,camera.zoom*dt*.1);
+ camera.x+=(player.x-camera.x)*Math.min(1,dt*12);camera.y+=(player.y-camera.y)*Math.min(1,dt*12);
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#132319';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);
  if(!terrainPattern)terrainPattern=ctx.createPattern(terrain,'repeat');ctx.fillStyle=terrainPattern;ctx.fillRect(
 Math.max(0,camera.x-W/2/camera.zoom),
@@ -1034,11 +1165,16 @@ Math.max(0,camera.y-H/2/camera.zoom),
 Math.min(world,W/camera.zoom),
 Math.min(world,H/camera.zoom)
 );
- ctx.strokeStyle='#f28132';ctx.lineWidth=9;ctx.shadowColor='#f57524';ctx.shadowBlur=0;ctx.strokeRect(0,0,world,world);ctx.shadowBlur=0;
- for(const f of food){if(!onScreen(f.x,f.y,30))continue;const r=f.r;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.fillStyle=f.meat?'#10140d90':'#10170c90';ctx.beginPath();ctx.ellipse(1,3,r*1.1,r*.83,0,0,TAU);ctx.fill();if(f.meat){ctx.shadowBlur=0;ctx.shadowColor='#ffb13f';ctx.strokeStyle='#a3956935';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r+2+Math.sin(t/200+f.phase),0,TAU);ctx.stroke();ctx.shadowBlur=0;ctx.drawImage(f.sp.body,-r*1.4,-r*.7,r*2.8,r*1.4)}else{ctx.drawImage(prey[f.type].sprite,-r,-r,r*2,r*2)}ctx.restore();}
+ drawHabitat(t);
+ for(const f of food){
+  if(!onScreen(f.x,f.y,45))continue;
+  const img=f.meat?f.sp.scraps[Math.floor(f.phase*3/TAU)]:prey[f.type].sprite;
+  const r=f.r;
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);
+  ctx.drawImage(img,-1.68*r,-1.34*r,3.36*r,2.68*r);ctx.restore();
+ }
  
- livingGrass(t,false);
- livingGrass(t,true);
+ if(!ground){livingGrass(t,false);livingGrass(t,true)}
  for(const b of bots)drawSnake(b,t);
  drawSnake(player,t);
 
@@ -1076,16 +1212,40 @@ $('score').textContent=nf(player.score);$('length').textContent=lengthText(playe
  return;
 mc.clearRect(0,0,124,124);mc.fillStyle='#1a2d20';mc.beginPath();mc.arc(62,62,61,0,TAU);mc.fill();mc.strokeStyle='#a9ce8d44';mc.lineWidth=1;mc.stroke();mc.save();mc.beginPath();mc.arc(62,62,60,0,TAU);mc.clip();for(const s of entries){mc.fillStyle=s.player?'#d5ff81':'#d1b984';mc.beginPath();mc.arc(s.x/world*115+4,s.y/world*115+4,s.player?4:2,0,TAU);mc.fill()}mc.restore();
 }
-function loop(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;frame++;
+function loop(t){
+ if(state==='play'&&t-last<300){
+  slowFrames=t-last>38?slowFrames+1:Math.max(0,slowFrames-1);
+  fastFrames=t-last<20?fastFrames+1:0;
+  if(slowFrames>=24&&quality>.61){
+   quality=Math.max(.6,quality-.2);slowFrames=0;resize();
+  }else if(fastFrames>=240&&quality<1){
+   quality=Math.min(1,quality+.2);fastFrames=0;resize();
+  }
+ }
+ const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;frame++;
  if(state==='play'||state==='demo'||state==='dead')physics(dt);render(t,dt);if(t-lastHud>280){updateHud();lastHud=t}requestAnimationFrame(loop)}
 function visiblePlay(v){['hud','controls','leader','mini'].forEach(id=>$(id).classList.toggle('hidden',!v));$('menu').classList.toggle('hidden',v)}
 function start(){if(!species.length)return;resetArena();state='play';visiblePlay(true);$('dialog').classList.add('hidden');if(sound){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{})}catch(e){}}toast('Yiyecekleri topla ve büyü!')}
 function showMenu(){state='demo';visiblePlay(false);$('dialog').classList.add('hidden');resetArena(true);saveBest()}
 function dialog(tag,title,body,actions){$('dialogTag').textContent=tag;$('dialogTitle').textContent=title;$('dialogBody').replaceChildren();if(typeof body==='string'){const p=document.createElement('p');p.textContent=body;$('dialogBody').append(p)}else $('dialogBody').append(body);$('dialogActions').replaceChildren();for(const a of actions){const b=document.createElement('button');b.textContent=a[0];if(a[2])b.className='primary';b.onclick=a[1];$('dialogActions').append(b)}$('dialog').classList.remove('hidden')}
-function pause(){if(state!=='play')return;state='paused';boost=false;$('boost').classList.remove('active');dialog('OYUN DURAKLATILDI','Biraz dinlen','Kobran hazır, istediğin zaman devam et.',[['Devam et',()=>{state='play';$('dialog').classList.add('hidden')},true],['Yeniden başla',start],['Ana menü',showMenu]])}
+function pause(){if(state!=='play')return;state='paused';boost=false;$('boost').classList.remove('active');dialog('OYUN DURAKLATILDI','Biraz dinlen','Kobran hazır, istediğin zaman devam et.',[['Devam et',()=>{state='play';$('dialog').classList.add('hidden')},true],['Zemin seç',groundMenu],['Yeniden başla',start],['Ana menü',showMenu]])}
 function showEnd(){const summary=document.createElement('div');summary.className='summary';for(const [label,value] of [['SKOR',nf(player.score)],['UZUNLUK',lengthText(player)],['RAKİP',nf(totalKills)],['REKOR',nf(best)]]){const p=document.createElement('div'),l=document.createElement('small'),v=document.createElement('strong');l.textContent=label;v.textContent=value;p.append(l,v);summary.append(p)}dialog('AV SONU','Kobran yandı!',summary,[['Tekrar oyna',start,true],['Kobra seç',showMenu]])}
-function select(i){selected=i;const s=species[i];if(!s)return;document.querySelectorAll('.species-card').forEach((b,n)=>{b.classList.toggle('selected',n===i);b.setAttribute('aria-pressed',String(n===i))});$('heroBg').style.backgroundImage='linear-gradient(90deg,#07120deb 3%,#0a170eb5 41%,#121b0c13 100%),linear-gradient(0deg,#0a150be6,transparent 40%),url("'+s.photo+'")';$('heroSpecies').querySelector('span').textContent=s.name;$('heroSpecies').querySelector('i').textContent=s.scientific;if(state==='demo'&&player)player.spec=s;}
-function showHelp(){const ul=document.createElement('ul');for(const text of ['Ekranda sürükleyerek veya sol joystick ile yönünü belirle. Bilgisayarda fare ya da ok tuşlarını kullan.','Yumurta, fare, kurbağa ve balık fotoğraflarına ulaşarak puan kazan ve uzamaya devam et.','Başka kobranın gövdesine çarparsan yanarsın. Rakipler yandığında ortaya çıkan av parçalarını topla.','Hızlan butonuna basılı tut ya da boşluk tuşunu kullan. Uzunluğun için sabit bir üst sınır yok.']){const li=document.createElement('li');li.textContent=text;ul.append(li)}dialog('KONTROLLER','Nasıl oynanır?',ul,[['Kapat',()=>$('dialog').classList.add('hidden'),true]])}
+const lastSkin=[0,markings.length];
+$('collectionPicker').onchange=()=>{
+ const classic=$('collectionPicker').value==='classic';
+ const i=lastSkin[classic?1:0];
+ select(i);
+ const list=$('speciesList');
+ list.scrollLeft=list.children[i].offsetLeft-list.children[classic?markings.length:0].offsetLeft;
+};
+function select(i){
+ const group=Number(i>=markings.length);
+ lastSkin[group]=i;
+ for(const [n,button] of Array.from($('speciesList').children).entries()){
+  button.hidden=Number(n>=markings.length)!==group;
+ }
+ $('collectionPicker').value=i>=markings.length?'classic':'new';selected=i;const s=species[i];if(!s)return;document.querySelectorAll('.species-card').forEach((b,n)=>{b.classList.toggle('selected',n===i);b.setAttribute('aria-pressed',String(n===i))});$('heroBg').style.backgroundImage='linear-gradient(90deg,#07120deb 3%,#0a170eb5 41%,#121b0c13 100%),linear-gradient(0deg,#0a150be6,transparent 40%),url("'+s.photo+'")';$('heroSpecies').querySelector('span').textContent=s.name;$('heroSpecies').querySelector('i').textContent=s.scientific;if(state==='demo'&&player)player.spec=s;}
+function showHelp(){const ul=document.createElement('ul');for(const text of ['Ekranda sürükleyerek veya sol joystick ile yönünü belirle. Bilgisayarda fare ya da ok tuşlarını kullan.','Yumurta, fare, kurbağa ve balıklara ulaşarak puan kazan ve uzamaya devam et.','Sadece burnunun ucu rakibe veya sınıra değerse yanarsın. Rakipler yandığında ortaya çıkan av parçalarını topla.','Hızlan butonuna basılı tut ya da boşluk tuşunu kullan. Uzunluğun için sabit bir üst sınır yok.']){const li=document.createElement('li');li.textContent=text;ul.append(li)}dialog('KONTROLLER','Nasıl oynanır?',ul,[['Kapat',()=>$('dialog').classList.add('hidden'),true]])}
 function showCredits(){const list=document.createElement('div');list.className='credits';for(const o of catalog){const row=document.createElement('div'),a=document.createElement('a');a.href=o.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=o.name+' — '+o.title.replaceAll('_',' ');row.append(a);const p=document.createElement('p');p.textContent=[o.author,o.license].filter(Boolean).join(' · ')||'Fotoğraf ve lisans: Wikimedia Commons';if(o.licenseUrl){const l=document.createElement('a');l.href=o.licenseUrl;l.target='_blank';l.rel='noopener noreferrer';l.textContent=' Lisans';p.append(l)}row.append(p);list.append(row)}const info=document.createElement('p');info.textContent='Oyun için fotoğraflar yeniden boyutlandırılmış, dokulara ve kobra silüetlerine kırpılmıştır. Türlerin hareketleri oyun amaçlı modellenmiştir. Düzenlenen görseller, kaynak sayfasındaki kendi lisans koşullarıyla kullanılabilir.';list.prepend(info);dialog('GÖRSEL LİSANSLARI','Fotoğraf kaynakları',list,[['Kapat',()=>$('dialog').classList.add('hidden'),true]])}
 $('start').onclick=start;$('pause').onclick=pause;$('helpBtn').onclick=showHelp;$('creditsBtn').onclick=showCredits;$('mute').onclick=()=>{sound=!sound;try{localStorage.setItem('kopra.sound',sound?'on':'off')}catch(e){}updateHud()};
 addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d'].includes(k)){e.preventDefault();keys[k]=true}if(k===' '&&state==='play'){boost=true;$('boost').classList.add('active')}if(k==='Escape'||k==='p'){if(state==='play')pause();else if(state==='paused'){state='play';$('dialog').classList.add('hidden')}}});addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;if(k===' '){boost=false;$('boost').classList.remove('active')}});
@@ -1135,7 +1295,28 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture']){
 function joyMove(e){if(e.pointerId!==joystickId)return;const b=$('joystick').getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,m=Math.hypot(dx,dy);if(m>5){aim=Math.atan2(dy,dx);const rr=Math.min(m,b.width*.32);$('knob').style.transform='translate(-50%,-50%) translate('+Math.cos(aim)*rr+'px,'+Math.sin(aim)*rr+'px)'}}
 $('joystick').addEventListener('pointerdown',e=>{joystickId=e.pointerId;$('joystick').setPointerCapture(e.pointerId);joyMove(e)});$('joystick').addEventListener('pointermove',joyMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(e.pointerId===joystickId){joystickId=null;$('knob').style.transform='translate(-50%,-50%)'}});
 $('boost').addEventListener('pointerdown',e=>{e.preventDefault();$('boost').setPointerCapture(e.pointerId);boost=true;$('boost').classList.add('active')});for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('boost').addEventListener(ev,()=>{boost=false;$('boost').classList.remove('active')});
-async function initialize(){try{catalog=[{"id": "Indian_cobra", "name": "Hint Kobrası", "scientific": "Naja naja", "color": "#b79152", "title": "Indian_Cobra,_crop.jpg", "photo": "assets/indian_cobra.jpg", "author": "Pavan Kumar N", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Indian_Cobra%2C_crop.jpg"}, {"id": "King_cobra", "name": "Kral Kobra", "scientific": "Ophiophagus hannah", "color": "#8f9464", "title": "12_-_The_Mystical_King_Cobra_and_Coffee_Forests.jpg", "photo": "assets/king_cobra.jpg", "author": "Michael Allen Smith from Seattle, USA", "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0", "source": "https://commons.wikimedia.org/wiki/File:12_-_The_Mystical_King_Cobra_and_Coffee_Forests.jpg"}, {"id": "Egyptian_cobra", "name": "Mısır Kobrası", "scientific": "Naja haje", "color": "#a87747", "title": "Egyptian_Cobra_Snake.jpg", "photo": "assets/egyptian_cobra.jpg", "author": "safaritravelplus", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en", "source": "https://commons.wikimedia.org/wiki/File:Egyptian_Cobra_Snake.jpg"}, {"id": "Black-necked_spitting_cobra", "name": "Kara Boyunlu Kobra", "scientific": "Naja nigricollis", "color": "#5a6362", "title": "Naja_nigricollis_in_Tanzania_608620294.jpg", "photo": "assets/black-necked_spitting_cobra.jpg", "author": "John Lyakurwa", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_nigricollis_in_Tanzania_608620294.jpg"}, {"id": "Monocled_cobra", "name": "Tek Halkalı Kobra", "scientific": "Naja kaouthia", "color": "#c0a06b", "title": "Monocled_cobra_(cropped).jpg", "photo": "assets/monocled_cobra.jpg", "author": "Akash M. Deshmukh", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Monocled_cobra_%28cropped%29.jpg"}, {"id": "Mozambique_spitting_cobra", "name": "Mozambik Kobrası", "scientific": "Naja mossambica", "color": "#ab8265", "title": "Mozambique_spitting_cobra_(Naja_mossambica).jpg", "photo": "assets/mozambique_spitting_cobra.jpg", "author": "Ryanvanhuyssteen", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Mozambique_spitting_cobra_%28Naja_mossambica%29.jpg"}, {"id": "Cape_cobra", "name": "Kap Kobrası", "scientific": "Naja nivea", "color": "#d4ad54", "title": "Naja_nivea_325326142.jpg", "photo": "assets/cape_cobra.jpg", "author": "Ryan van Huyssteen", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_nivea_325326142.jpg"}, {"id": "Forest_cobra", "name": "Orman Kobrası", "scientific": "Naja melanoleuca", "color": "#66645c", "title": "Cobra_des_forêts.jpg", "photo": "assets/forest_cobra.jpg", "author": "Warren Klein", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Cobra_des_for%C3%AAts.jpg"}, {"id": "Chinese_cobra", "name": "Çin Kobrası", "scientific": "Naja atra", "color": "#746a65", "title": "Naja_atra_(03).jpg", "photo": "assets/chinese_cobra.jpg", "author": "Thomas Brown", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_atra_%2803%29.jpg"}, {"id": "Philippine_cobra", "name": "Filipin Kobrası", "scientific": "Naja philippinensis", "color": "#9e865e", "title": "Naja_philippinensis.png", "photo": "assets/philippine_cobra.jpg", "author": "Mario Lutz", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_philippinensis.png"}, {"id": "Red_spitting_cobra", "name": "Kızıl Tüküren Kobra", "scientific": "Naja pallida", "color": "#b6744c", "title": "Naja_pallida,_Boston.jpg", "photo": "assets/red_spitting_cobra.jpg", "author": "Steven G. Johnson", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_pallida%2C_Boston.jpg"}, {"id": "Snouted_cobra", "name": "Burunlu Kobra", "scientific": "Naja annulifera", "color": "#ac8869", "title": "Snouted_Cobra_-_in_Egypt.jpg", "photo": "assets/snouted_cobra.jpg", "author": "Sonnqor", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Snouted_Cobra_-_in_Egypt.jpg"}, {"id": "Central_Asian_cobra", "name": "Orta Asya Kobrası", "scientific": "Naja oxiana", "color": "#96856c", "title": "Naja_oxiana_Caspian_cobra_in_a_defensive_posture.jpg", "photo": "assets/central_asian_cobra.jpg", "author": "Omid Mozaffari", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_oxiana_Caspian_cobra_in_a_defensive_posture.jpg"}, {"id": "Equatorial_spitting_cobra", "name": "Ekvator Kobrası", "scientific": "Naja sumatrana", "color": "#4d5550", "title": "Equatrorial-spitting-cobra_001.jpg", "photo": "assets/equatorial_spitting_cobra.jpg", "author": "Nick Baker", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0", "source": "https://commons.wikimedia.org/wiki/File:Equatrorial-spitting-cobra_001.jpg"}, {"id": "Indochinese_spitting_cobra", "name": "Hindiçin Kobrası", "scientific": "Naja siamensis", "color": "#9d9280", "title": "Naja_siamensis_by_Danny_S..jpg", "photo": "assets/indochinese_spitting_cobra.jpg", "author": "Danny S.", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_siamensis_by_Danny_S..jpg"}, {"id": "Chicken_egg", "name": "Yumurta", "scientific": "", "color": "", "title": "Huevo_frito.jpg", "photo": "assets/chicken_egg.jpg", "author": "Horacio Cambeiro", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Huevo_frito.jpg"}, {"id": "House_mouse", "name": "Fare", "scientific": "", "color": "", "title": "Mouse_white_background.jpg", "photo": "assets/house_mouse.jpg", "author": "Unknown authorUnknown author (original) / Ilmari Karonen (editing)", "license": "Public domain", "licenseUrl": "", "source": "https://commons.wikimedia.org/wiki/File:Mouse_white_background.jpg"}, {"id": "European_tree_frog", "name": "Kurbağa", "scientific": "", "color": "", "title": "European_tree_frog_(Hyla_arborea)_on_hemp-agrimony_(Eupatorium_cannabinum).jpg", "photo": "assets/european_tree_frog.jpg", "author": "Stijn99", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg"}, {"id": "Sardine", "name": "Balık", "scientific": "", "color": "", "title": "26 Sardine at a fish market in Italy - free photo with attribution (CC-BY).jpg", "photo": "assets/sardine.jpg", "author": "Marek Ślusarczyk (Tupungato) Photo portfolio", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0", "source": "https://commons.wikimedia.org/wiki/File:26_Sardine_at_a_fish_market_in_Italy_-_free_photo_with_attribution_%28CC-BY%29.jpg"}, {"id": "Hero", "name": "Kobra", "scientific": "", "color": "", "title": "Majestic Cobra.jpg", "photo": "assets/hero.jpg", "author": "CHANDRANUJ", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Majestic_Cobra.jpg"}, {"id": "Naja_annulata", "name": "Halkalı Su Kobrası", "scientific": "Naja annulata", "color": "#81785e", "title": "Boulengerina_annulata_2.jpg", "photo": "assets/naja_annulata.jpg", "source": "https://commons.wikimedia.org/wiki/File:Boulengerina_annulata_2.jpg", "author": "Al Cortiz", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_anchietae", "name": "Anchieta Kobrası", "scientific": "Naja anchietae", "color": "#a27d4e", "title": "Anchieta's_cobra_(Naja_anchietae)_by_Dirk_Froebel_(cropped).jpg", "photo": "assets/naja_anchietae.jpg", "source": "https://commons.wikimedia.org/wiki/File:Anchieta%27s_cobra_%28Naja_anchietae%29_by_Dirk_Froebel_%28cropped%29.jpg", "author": "Dirk Froebel", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_arabica", "name": "Arap Kobrası", "scientific": "Naja arabica", "color": "#d1ad76", "title": "افعى_كوبرا_قرية_الشعبتين_اليمن.jpg", "photo": "assets/naja_arabica.jpg", "source": "https://commons.wikimedia.org/wiki/File:%D8%A7%D9%81%D8%B9%D9%89_%D9%83%D9%88%D8%A8%D8%B1%D8%A7_%D9%82%D8%B1%D9%8A%D8%A9_%D8%A7%D9%84%D8%B4%D8%B9%D8%A8%D8%AA%D9%8A%D9%86_%D8%A7%D9%84%D9%8A%D9%85%D9%86.jpg", "author": "بليغ الفقيه", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_ashei", "name": "Ashe Kobrası", "scientific": "Naja ashei", "color": "#857663", "title": "Naja_ashei.jpg", "photo": "assets/naja_ashei.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_ashei.jpg", "author": "rasenior", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}, {"id": "Naja_nigricincta", "name": "Zebra Kobrası", "scientific": "Naja nigricincta", "color": "#75746c", "title": "Naja_nigricincta_nigricincta.jpg", "photo": "assets/naja_nigricincta.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_nigricincta_nigricincta.jpg", "author": "Yathin S Krishnappa", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_peroescobari", "name": "São Tomé Kobrası", "scientific": "Naja peroescobari", "color": "#514c43", "title": "Naja_peroescobari_2008.jpg", "photo": "assets/naja_peroescobari.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_peroescobari_2008.jpg", "author": "Fábio Olmos", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_guineensis", "name": "Gine Orman Kobrası", "scientific": "Naja guineensis", "color": "#544f43", "title": "Naja_guineensis_(Jaedae,_Liberia).jpg", "photo": "assets/naja_guineensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_guineensis_%28Jaedae%2C_Liberia%29.jpg", "author": "Ryan van Huyssteen", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_savannula", "name": "Savan Orman Kobrası", "scientific": "Naja savannula", "color": "#75664f", "title": "Naja_savannula.jpg", "photo": "assets/naja_savannula.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_savannula.jpg", "author": "Jzoobob", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Naja_subfulva", "name": "Kahverengi Orman Kobrası", "scientific": "Naja subfulva", "color": "#9b7753", "title": "Naja_subfulva_21837565.jpg", "photo": "assets/naja_subfulva.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_subfulva_21837565.jpg", "author": "Simon Tonge", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}, {"id": "Naja_mandalayensis", "name": "Mandalay Kobrası", "scientific": "Naja mandalayensis", "color": "#8b7656", "title": "Naja_mandalayensis_(Chao_Li).jpg", "photo": "assets/naja_mandalayensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_mandalayensis_%28Chao_Li%29.jpg", "author": "Oxus4", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Naja_sputatrix", "name": "Java Kobrası", "scientific": "Naja sputatrix", "color": "#8a7753", "title": "Naja_sputatrix.jpg", "photo": "assets/naja_sputatrix.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_sputatrix.jpg", "author": "Department of Sustainability & Environment", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0"}, {"id": "Naja_katiensis", "name": "Mali Kobrası", "scientific": "Naja katiensis", "color": "#aa8660", "title": "Naja_Katiensis.jpg", "photo": "assets/naja_katiensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_Katiensis.jpg", "author": "Peter Engelen", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_fuxi", "name": "Fuxi Kobrası", "scientific": "Naja fuxi", "color": "#7f745e", "title": "Naja_fuxi.jpg", "photo": "assets/naja_fuxi.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_fuxi.jpg", "author": "Ian Dugdale", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_sagittifera", "name": "Andaman Kobrası", "scientific": "Naja sagittifera", "color": "#5b5c4b", "title": "N_sagittifera2.jpg", "photo": "assets/naja_sagittifera.jpg", "source": "https://commons.wikimedia.org/wiki/File:N_sagittifera2.jpg", "author": "Moinudheen", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_samarensis", "name": "Samar Kobrası", "scientific": "Naja samarensis", "color": "#c2a65d", "title": "Naja_samarensis.jpg", "photo": "assets/naja_samarensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_samarensis.jpg", "author": "Harold van der Ploeg", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_nana", "name": "Cüce Su Kobrası", "scientific": "Naja nana", "color": "#8d7657", "title": "Congo_dwarf_water_cobra,_Naja_nana.jpg", "photo": "assets/naja_nana.jpg", "source": "https://commons.wikimedia.org/wiki/File:Congo_dwarf_water_cobra%2C_Naja_nana.jpg", "author": "Anthony Laing", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Ophiophagus_bungarus", "name": "Sunda Kral Kobrası", "scientific": "Ophiophagus bungarus", "color": "#777a50", "title": "A_royal_meal_-_Flickr_-_Lip_Kee.jpg", "photo": "assets/ophiophagus_bungarus.jpg", "source": "https://commons.wikimedia.org/wiki/File:A_royal_meal_-_Flickr_-_Lip_Kee.jpg", "author": "Lip Kee from Singapore, Republic of Singapore", "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"}, {"id": "Ophiophagus_kaalinga", "name": "Batı Gatlar Kral Kobrası", "scientific": "Ophiophagus kaalinga", "color": "#876c4c", "title": "Ophiophagus_kaalinga_-1.jpg", "photo": "assets/ophiophagus_kaalinga.jpg", "source": "https://commons.wikimedia.org/wiki/File:Ophiophagus_kaalinga_-1.jpg", "author": "Davidvraju", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Ophiophagus_salvatana", "name": "Luzon Kral Kobrası", "scientific": "Ophiophagus salvatana", "color": "#8f8861", "title": "Ophiophagus_salvatana_adult.png", "photo": "assets/ophiophagus_salvatana.jpg", "source": "https://commons.wikimedia.org/wiki/File:Ophiophagus_salvatana_adult.png", "author": "Emerson Sy", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}];species=catalog.filter(s=>s.scientific);prey=catalog.filter(s=>!s.scientific&&s.id!=='Hero');species=[{"id": "Photo_0", "name": "Siyah Sarı", "scientific": "Tür doğrulanmadı", "color": "#18150e", "photo": "original-snakes/00ee82c9bbc6d87e343bede7cf76a84d.jpg", "photoHead": "photo-sprites/0-head.png", "photoBody": "photo-sprites/0-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_1", "name": "Çöl Benekli", "scientific": "Tür doğrulanmadı", "color": "#775b46", "photo": "original-snakes/069ed69ad0584a698bd8a22182eac134.jpg", "photoHead": "photo-sprites/1-head.png", "photoBody": "photo-sprites/1-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_2", "name": "Kızıl Desenli", "scientific": "Tür doğrulanmadı", "color": "#a94b2d", "photo": "original-snakes/087bf0ec04bc26120df9415b432d0c57.jpg", "photoHead": "photo-sprites/2-head.png", "photoBody": "photo-sprites/2-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_3", "name": "Orman Halkalı", "scientific": "Tür doğrulanmadı", "color": "#b4936f", "photo": "original-snakes/0f7781d342ca871645f08608fb384e9e.jpg", "photoHead": "photo-sprites/3-head.png", "photoBody": "photo-sprites/3-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_4", "name": "Çöl Halkalı", "scientific": "Tür doğrulanmadı", "color": "#95674b", "photo": "original-snakes/11851486ce41f1ac00b0e505a5631bb9.jpg", "photoHead": "photo-sprites/4-head.png", "photoBody": "photo-sprites/4-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_5", "name": "Altın Benekli", "scientific": "Tür doğrulanmadı", "color": "#77623a", "photo": "original-snakes/2d92812bf1bc894636cfead16d4ca0cc.jpg", "photoHead": "photo-sprites/5-head.png", "photoBody": "photo-sprites/5-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_6", "name": "Üç Renkli", "scientific": "Tür doğrulanmadı", "color": "#514e4d", "photo": "original-snakes/31f23f1f1c1c0546a2a013afaae0b5b2.jpg", "photoHead": "photo-sprites/6-head.png", "photoBody": "photo-sprites/6-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_7", "name": "Orman Benekli", "scientific": "Tür doğrulanmadı", "color": "#463b31", "photo": "original-snakes/35176d0e5bdb00f26813a54896c226d7.jpg", "photoHead": "photo-sprites/7-head.png", "photoBody": "photo-sprites/7-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_8", "name": "Koyu Bozkır", "scientific": "Tür doğrulanmadı", "color": "#826c59", "photo": "original-snakes/440a082eca3d84195a922475ce92dcfd.jpg", "photoHead": "photo-sprites/8-head.png", "photoBody": "photo-sprites/8-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_9", "name": "Çizgili", "scientific": "Tür doğrulanmadı", "color": "#968272", "photo": "original-snakes/5671b0feed169c101a17a4b31ccf229c.jpg", "photoHead": "photo-sprites/9-head.png", "photoBody": "photo-sprites/9-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_10", "name": "Kahverengi Çöl", "scientific": "Tür doğrulanmadı", "color": "#653318", "photo": "original-snakes/58eb2c742b627cf4e007986d7c4443a1.jpg", "photoHead": "photo-sprites/10-head.png", "photoBody": "photo-sprites/10-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_11", "name": "Kum Renkli", "scientific": "Tür doğrulanmadı", "color": "#866842", "photo": "original-snakes/5da2fb2f3b8fd634bf0f02b05de9272c.jpg", "photoHead": "photo-sprites/11-head.png", "photoBody": "photo-sprites/11-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_12", "name": "Altın Halkalı", "scientific": "Tür doğrulanmadı", "color": "#8d592d", "photo": "original-snakes/61a9c1fded0be792701c038f596f7c0b.jpg", "photoHead": "photo-sprites/12-head.png", "photoBody": "photo-sprites/12-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_13", "name": "Çöl Desenli", "scientific": "Tür doğrulanmadı", "color": "#6e4b30", "photo": "original-snakes/66418c7aec4a10ef070e16b523d49b35.jpg", "photoHead": "photo-sprites/13-head.png", "photoBody": "photo-sprites/13-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_14", "name": "Kırmızı", "scientific": "Tür doğrulanmadı", "color": "#bf2b27", "photo": "original-snakes/695601cfc4984ab5ca7901521eb0e910.jpg", "photoHead": "photo-sprites/14-head.png", "photoBody": "photo-sprites/14-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_15", "name": "Parlak Yeşil", "scientific": "Tür doğrulanmadı", "color": "#779325", "photo": "original-snakes/78fae936b2008b9c7e593e8b8290a9b2.jpg", "photoHead": "photo-sprites/15-head.png", "photoBody": "photo-sprites/15-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_16", "name": "Turuncu Çizgili", "scientific": "Tür doğrulanmadı", "color": "#94674b", "photo": "original-snakes/9490929d1527a4ea5d657f662c2b4a11.jpg", "photoHead": "photo-sprites/16-head.png", "photoBody": "photo-sprites/16-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_17", "name": "Dal Yılanı", "scientific": "Tür doğrulanmadı", "color": "#6d5331", "photo": "original-snakes/b18be8587daa7561ff56b3b4eb6e36f7.jpg", "photoHead": "photo-sprites/17-head.png", "photoBody": "photo-sprites/17-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_18", "name": "Sarı Halkalı", "scientific": "Tür doğrulanmadı", "color": "#b47937", "photo": "original-snakes/b6e881ca12a2a60a78e5c9089d6bfbda.jpg", "photoHead": "photo-sprites/18-head.png", "photoBody": "photo-sprites/18-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_19", "name": "Zümrüt Yeşili", "scientific": "Tür doğrulanmadı", "color": "#527440", "photo": "original-snakes/b889c695911bee4231d77227bdb170c3.jpg", "photoHead": "photo-sprites/19-head.png", "photoBody": "photo-sprites/19-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_20", "name": "Sarı Benekli", "scientific": "Tür doğrulanmadı", "color": "#57410f", "photo": "original-snakes/c116f1220d940a7e1fd07b92fe15ac16.jpg", "photoHead": "photo-sprites/20-head.png", "photoBody": "photo-sprites/20-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_21", "name": "Turuncu", "scientific": "Tür doğrulanmadı", "color": "#783c18", "photo": "original-snakes/ced59b893f9866d0a24593def8bd19ec.jpg", "photoHead": "photo-sprites/21-head.png", "photoBody": "photo-sprites/21-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_22", "name": "Bal Renkli", "scientific": "Tür doğrulanmadı", "color": "#a05e30", "photo": "original-snakes/f912fd63c0ae7677ddfb85ecb418d3c4.jpg", "photoHead": "photo-sprites/22-head.png", "photoBody": "photo-sprites/22-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}, {"id": "Photo_23", "name": "Altın Yeşil", "scientific": "Tür doğrulanmadı", "color": "#b7904a", "photo": "original-snakes/fd0dcde0ad44fcec22c0d2c6dc41ce28.jpg", "photoHead": "photo-sprites/23-head.png", "photoBody": "photo-sprites/23-body.png", "author": "Kullanıcı yüklemesi", "license": "Doğrulanmadı", "source": "", "licenseUrl": ""}];catalog=[...species,...prey];await Promise.all([...species,...prey].map(async s=>{s.im=await image(s.photo);if(s.photoHead){s.head=await image(s.photoHead);s.body=await image(s.photoBody);s.headViews=await Promise.all(Array.from({length:9},(_,j)=>image(`head3d/${s.id.split("_")[1]}-${j}.png`)));}else if(s.scientific)makeSprites(s);else s.sprite=foodSprite(s)}));if(!species.length||!prey.length)throw Error('Görseller eksik');selected=Math.max(0,species.findIndex(s=>s.id==='King_cobra'));$('speciesCount').textContent=species.length+' orijinal yılan görseli';for(const [i,s] of species.entries()){const b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span');b.className='species-card';b.type='button';img.src=s.photo;img.alt=s.name;name.textContent=s.name;b.append(img,name);b.onclick=()=>select(i);$('speciesList').append(b)}select(selected);state='demo';resetArena(true);requestAnimationFrame(loop);$('start').disabled=false;}catch(e){console.error(e);$('start').disabled=true;$('start').textContent='Oyun yüklenemedi — yenileyin';}}
+async function initialize(){try{catalog=[{"id": "Indian_cobra", "name": "Hint Kobrası", "scientific": "Naja naja", "color": "#b79152", "title": "Indian_Cobra,_crop.jpg", "photo": "assets/indian_cobra.jpg", "author": "Pavan Kumar N", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Indian_Cobra%2C_crop.jpg"}, {"id": "King_cobra", "name": "Kral Kobra", "scientific": "Ophiophagus hannah", "color": "#8f9464", "title": "12_-_The_Mystical_King_Cobra_and_Coffee_Forests.jpg", "photo": "assets/king_cobra.jpg", "author": "Michael Allen Smith from Seattle, USA", "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0", "source": "https://commons.wikimedia.org/wiki/File:12_-_The_Mystical_King_Cobra_and_Coffee_Forests.jpg"}, {"id": "Egyptian_cobra", "name": "Mısır Kobrası", "scientific": "Naja haje", "color": "#a87747", "title": "Egyptian_Cobra_Snake.jpg", "photo": "assets/egyptian_cobra.jpg", "author": "safaritravelplus", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en", "source": "https://commons.wikimedia.org/wiki/File:Egyptian_Cobra_Snake.jpg"}, {"id": "Black-necked_spitting_cobra", "name": "Kara Boyunlu Kobra", "scientific": "Naja nigricollis", "color": "#5a6362", "title": "Naja_nigricollis_in_Tanzania_608620294.jpg", "photo": "assets/black-necked_spitting_cobra.jpg", "author": "John Lyakurwa", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_nigricollis_in_Tanzania_608620294.jpg"}, {"id": "Monocled_cobra", "name": "Tek Halkalı Kobra", "scientific": "Naja kaouthia", "color": "#c0a06b", "title": "Monocled_cobra_(cropped).jpg", "photo": "assets/monocled_cobra.jpg", "author": "Akash M. Deshmukh", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Monocled_cobra_%28cropped%29.jpg"}, {"id": "Mozambique_spitting_cobra", "name": "Mozambik Kobrası", "scientific": "Naja mossambica", "color": "#ab8265", "title": "Mozambique_spitting_cobra_(Naja_mossambica).jpg", "photo": "assets/mozambique_spitting_cobra.jpg", "author": "Ryanvanhuyssteen", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Mozambique_spitting_cobra_%28Naja_mossambica%29.jpg"}, {"id": "Cape_cobra", "name": "Kap Kobrası", "scientific": "Naja nivea", "color": "#d4ad54", "title": "Naja_nivea_325326142.jpg", "photo": "assets/cape_cobra.jpg", "author": "Ryan van Huyssteen", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_nivea_325326142.jpg"}, {"id": "Forest_cobra", "name": "Orman Kobrası", "scientific": "Naja melanoleuca", "color": "#66645c", "title": "Cobra_des_forêts.jpg", "photo": "assets/forest_cobra.jpg", "author": "Warren Klein", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Cobra_des_for%C3%AAts.jpg"}, {"id": "Chinese_cobra", "name": "Çin Kobrası", "scientific": "Naja atra", "color": "#746a65", "title": "Naja_atra_(03).jpg", "photo": "assets/chinese_cobra.jpg", "author": "Thomas Brown", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_atra_%2803%29.jpg"}, {"id": "Philippine_cobra", "name": "Filipin Kobrası", "scientific": "Naja philippinensis", "color": "#9e865e", "title": "Naja_philippinensis.png", "photo": "assets/philippine_cobra.jpg", "author": "Mario Lutz", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_philippinensis.png"}, {"id": "Red_spitting_cobra", "name": "Kızıl Tüküren Kobra", "scientific": "Naja pallida", "color": "#b6744c", "title": "Naja_pallida,_Boston.jpg", "photo": "assets/red_spitting_cobra.jpg", "author": "Steven G. Johnson", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_pallida%2C_Boston.jpg"}, {"id": "Snouted_cobra", "name": "Burunlu Kobra", "scientific": "Naja annulifera", "color": "#ac8869", "title": "Snouted_Cobra_-_in_Egypt.jpg", "photo": "assets/snouted_cobra.jpg", "author": "Sonnqor", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Snouted_Cobra_-_in_Egypt.jpg"}, {"id": "Central_Asian_cobra", "name": "Orta Asya Kobrası", "scientific": "Naja oxiana", "color": "#96856c", "title": "Naja_oxiana_Caspian_cobra_in_a_defensive_posture.jpg", "photo": "assets/central_asian_cobra.jpg", "author": "Omid Mozaffari", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_oxiana_Caspian_cobra_in_a_defensive_posture.jpg"}, {"id": "Equatorial_spitting_cobra", "name": "Ekvator Kobrası", "scientific": "Naja sumatrana", "color": "#4d5550", "title": "Equatrorial-spitting-cobra_001.jpg", "photo": "assets/equatorial_spitting_cobra.jpg", "author": "Nick Baker", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0", "source": "https://commons.wikimedia.org/wiki/File:Equatrorial-spitting-cobra_001.jpg"}, {"id": "Indochinese_spitting_cobra", "name": "Hindiçin Kobrası", "scientific": "Naja siamensis", "color": "#9d9280", "title": "Naja_siamensis_by_Danny_S..jpg", "photo": "assets/indochinese_spitting_cobra.jpg", "author": "Danny S.", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Naja_siamensis_by_Danny_S..jpg"}, {"id": "Chicken_egg", "name": "Yumurta", "scientific": "", "color": "", "title": "Huevo_frito.jpg", "photo": "assets/chicken_egg.jpg", "author": "Horacio Cambeiro", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Huevo_frito.jpg"}, {"id": "House_mouse", "name": "Fare", "scientific": "", "color": "", "title": "Mouse_white_background.jpg", "photo": "assets/house_mouse.jpg", "author": "Unknown authorUnknown author (original) / Ilmari Karonen (editing)", "license": "Public domain", "licenseUrl": "", "source": "https://commons.wikimedia.org/wiki/File:Mouse_white_background.jpg"}, {"id": "European_tree_frog", "name": "Kurbağa", "scientific": "", "color": "", "title": "European_tree_frog_(Hyla_arborea)_on_hemp-agrimony_(Eupatorium_cannabinum).jpg", "photo": "assets/european_tree_frog.jpg", "author": "Stijn99", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg"}, {"id": "Sardine", "name": "Balık", "scientific": "", "color": "", "title": "26 Sardine at a fish market in Italy - free photo with attribution (CC-BY).jpg", "photo": "assets/sardine.jpg", "author": "Marek Ślusarczyk (Tupungato) Photo portfolio", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0", "source": "https://commons.wikimedia.org/wiki/File:26_Sardine_at_a_fish_market_in_Italy_-_free_photo_with_attribution_%28CC-BY%29.jpg"}, {"id": "Hero", "name": "Kobra", "scientific": "", "color": "", "title": "Majestic Cobra.jpg", "photo": "assets/hero.jpg", "author": "CHANDRANUJ", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Majestic_Cobra.jpg"}, {"id": "Naja_annulata", "name": "Halkalı Su Kobrası", "scientific": "Naja annulata", "color": "#81785e", "title": "Boulengerina_annulata_2.jpg", "photo": "assets/naja_annulata.jpg", "source": "https://commons.wikimedia.org/wiki/File:Boulengerina_annulata_2.jpg", "author": "Al Cortiz", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_anchietae", "name": "Anchieta Kobrası", "scientific": "Naja anchietae", "color": "#a27d4e", "title": "Anchieta's_cobra_(Naja_anchietae)_by_Dirk_Froebel_(cropped).jpg", "photo": "assets/naja_anchietae.jpg", "source": "https://commons.wikimedia.org/wiki/File:Anchieta%27s_cobra_%28Naja_anchietae%29_by_Dirk_Froebel_%28cropped%29.jpg", "author": "Dirk Froebel", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_arabica", "name": "Arap Kobrası", "scientific": "Naja arabica", "color": "#d1ad76", "title": "افعى_كوبرا_قرية_الشعبتين_اليمن.jpg", "photo": "assets/naja_arabica.jpg", "source": "https://commons.wikimedia.org/wiki/File:%D8%A7%D9%81%D8%B9%D9%89_%D9%83%D9%88%D8%A8%D8%B1%D8%A7_%D9%82%D8%B1%D9%8A%D8%A9_%D8%A7%D9%84%D8%B4%D8%B9%D8%A8%D8%AA%D9%8A%D9%86_%D8%A7%D9%84%D9%8A%D9%85%D9%86.jpg", "author": "بليغ الفقيه", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_ashei", "name": "Ashe Kobrası", "scientific": "Naja ashei", "color": "#857663", "title": "Naja_ashei.jpg", "photo": "assets/naja_ashei.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_ashei.jpg", "author": "rasenior", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}, {"id": "Naja_nigricincta", "name": "Zebra Kobrası", "scientific": "Naja nigricincta", "color": "#75746c", "title": "Naja_nigricincta_nigricincta.jpg", "photo": "assets/naja_nigricincta.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_nigricincta_nigricincta.jpg", "author": "Yathin S Krishnappa", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_peroescobari", "name": "São Tomé Kobrası", "scientific": "Naja peroescobari", "color": "#514c43", "title": "Naja_peroescobari_2008.jpg", "photo": "assets/naja_peroescobari.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_peroescobari_2008.jpg", "author": "Fábio Olmos", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_guineensis", "name": "Gine Orman Kobrası", "scientific": "Naja guineensis", "color": "#544f43", "title": "Naja_guineensis_(Jaedae,_Liberia).jpg", "photo": "assets/naja_guineensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_guineensis_%28Jaedae%2C_Liberia%29.jpg", "author": "Ryan van Huyssteen", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_savannula", "name": "Savan Orman Kobrası", "scientific": "Naja savannula", "color": "#75664f", "title": "Naja_savannula.jpg", "photo": "assets/naja_savannula.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_savannula.jpg", "author": "Jzoobob", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Naja_subfulva", "name": "Kahverengi Orman Kobrası", "scientific": "Naja subfulva", "color": "#9b7753", "title": "Naja_subfulva_21837565.jpg", "photo": "assets/naja_subfulva.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_subfulva_21837565.jpg", "author": "Simon Tonge", "license": "CC0", "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}, {"id": "Naja_mandalayensis", "name": "Mandalay Kobrası", "scientific": "Naja mandalayensis", "color": "#8b7656", "title": "Naja_mandalayensis_(Chao_Li).jpg", "photo": "assets/naja_mandalayensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_mandalayensis_%28Chao_Li%29.jpg", "author": "Oxus4", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Naja_sputatrix", "name": "Java Kobrası", "scientific": "Naja sputatrix", "color": "#8a7753", "title": "Naja_sputatrix.jpg", "photo": "assets/naja_sputatrix.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_sputatrix.jpg", "author": "Department of Sustainability & Environment", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0"}, {"id": "Naja_katiensis", "name": "Mali Kobrası", "scientific": "Naja katiensis", "color": "#aa8660", "title": "Naja_Katiensis.jpg", "photo": "assets/naja_katiensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_Katiensis.jpg", "author": "Peter Engelen", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_fuxi", "name": "Fuxi Kobrası", "scientific": "Naja fuxi", "color": "#7f745e", "title": "Naja_fuxi.jpg", "photo": "assets/naja_fuxi.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_fuxi.jpg", "author": "Ian Dugdale", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_sagittifera", "name": "Andaman Kobrası", "scientific": "Naja sagittifera", "color": "#5b5c4b", "title": "N_sagittifera2.jpg", "photo": "assets/naja_sagittifera.jpg", "source": "https://commons.wikimedia.org/wiki/File:N_sagittifera2.jpg", "author": "Moinudheen", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Naja_samarensis", "name": "Samar Kobrası", "scientific": "Naja samarensis", "color": "#c2a65d", "title": "Naja_samarensis.jpg", "photo": "assets/naja_samarensis.jpg", "source": "https://commons.wikimedia.org/wiki/File:Naja_samarensis.jpg", "author": "Harold van der Ploeg", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"}, {"id": "Naja_nana", "name": "Cüce Su Kobrası", "scientific": "Naja nana", "color": "#8d7657", "title": "Congo_dwarf_water_cobra,_Naja_nana.jpg", "photo": "assets/naja_nana.jpg", "source": "https://commons.wikimedia.org/wiki/File:Congo_dwarf_water_cobra%2C_Naja_nana.jpg", "author": "Anthony Laing", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}, {"id": "Ophiophagus_bungarus", "name": "Sunda Kral Kobrası", "scientific": "Ophiophagus bungarus", "color": "#777a50", "title": "A_royal_meal_-_Flickr_-_Lip_Kee.jpg", "photo": "assets/ophiophagus_bungarus.jpg", "source": "https://commons.wikimedia.org/wiki/File:A_royal_meal_-_Flickr_-_Lip_Kee.jpg", "author": "Lip Kee from Singapore, Republic of Singapore", "license": "CC BY-SA 2.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"}, {"id": "Ophiophagus_kaalinga", "name": "Batı Gatlar Kral Kobrası", "scientific": "Ophiophagus kaalinga", "color": "#876c4c", "title": "Ophiophagus_kaalinga_-1.jpg", "photo": "assets/ophiophagus_kaalinga.jpg", "source": "https://commons.wikimedia.org/wiki/File:Ophiophagus_kaalinga_-1.jpg", "author": "Davidvraju", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}, {"id": "Ophiophagus_salvatana", "name": "Luzon Kral Kobrası", "scientific": "Ophiophagus salvatana", "color": "#8f8861", "title": "Ophiophagus_salvatana_adult.png", "photo": "assets/ophiophagus_salvatana.jpg", "source": "https://commons.wikimedia.org/wiki/File:Ophiophagus_salvatana_adult.png", "author": "Emerson Sy", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0"}];species=catalog.filter(s=>s.scientific);prey=catalog.filter(s=>!s.scientific&&s.id!=='Hero');species=markings.map(([name,,,,,,color],index)=>({
+ index,name,color,id:'Skin_'+index,photo:snakePhotos[index],title:name,author:'Kullanıcı yüklemesi',scientific:'Özel koleksiyon · '+(index+1)
+}));
+species.push(...classics);
+catalog=[...species,...prey];
+for(const p of prey)p.sprite=foodSprite(p);
+for(const s of species){
+ if(s.classic!==undefined){
+  s.body=await image(s.photoBody);
+  s.head=await image('head3d/'+s.classic+'-4.png');
+  if(!s.body||!s.head)throw Error(s.name);
+  s.headViews=[];s.headViews[4]=s.head;
+  s.scraps=[0,1,2].map(k=>fragment(s,k));
+  continue;
+ }
+ s.im=await image(s.photo);
+ if(!s.im)throw Error(s.name);
+ makeSkin(s);
+ s.scraps=[0,1,2].map(k=>fragment(s,k));
+ delete s.im;
+}
+if(!species.length||!prey.length)throw Error('Görseller eksik');selected=Math.max(0,species.findIndex(s=>s.id==='King_cobra'));$('speciesCount').textContent=species.length+' özel görünüm';for(const [i,s] of species.entries()){const b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span');b.className='species-card';b.type='button';img.src=s.photo;img.alt=s.name;name.textContent=s.name;b.append(img,name);b.onclick=()=>select(i);$('speciesList').append(b)}select(selected);state='demo';resetArena(true);requestAnimationFrame(loop);$('start').disabled=false;}catch(e){console.error(e);$('start').disabled=true;$('start').textContent='Oyun yüklenemedi — yenileyin';}}
 $('start').disabled=true;$('menuBest').textContent=nf(best);initialize();
 
 
@@ -1291,21 +1472,21 @@ soundEffect=function(type,f){
 
   src.buffer=noiseBuffer;
   filter.type='bandpass';
-  filter.frequency.value=egg?3200:fish?550:kind==='meat'?280:1050;
-  filter.Q.value=egg?1.1:.65;
+  filter.frequency.value=(egg?1450:fish?720:kind==='meat'?420:920)*(0.92+Math.random()*.16);
+  filter.Q.value=.85;
 
   gain.gain.setValueAtTime(.001,t);
-  gain.gain.linearRampToValueAtTime(.23,t+.012);
-  gain.gain.exponentialRampToValueAtTime(.035,t+.075);
-  gain.gain.linearRampToValueAtTime(.12,t+.11);
-  gain.gain.exponentialRampToValueAtTime(.001,t+.28);
+  gain.gain.linearRampToValueAtTime(.035,t+.018);
+  gain.gain.exponentialRampToValueAtTime(.012,t+.045);
+  gain.gain.linearRampToValueAtTime(.018,t+.065);
+  gain.gain.exponentialRampToValueAtTime(.001,t+.13);
 
   src.connect(filter);
   filter.connect(gain);
   gain.connect(ac.destination);
-  src.start(t,Math.random()*.5,.3);
+  src.start(t,Math.random()*.5,.15);
 
-  cinematicNote(egg?180:75,.17,.045,'sine');
+  cinematicNote((egg?440:fish?340:kind==='meat'?240:380)*(0.94+Math.random()*.12),.09,.018,'sine');
  }catch(e){}
 };
 

@@ -410,3 +410,10 @@ button,canvas,#boost{
  color:#efd69b;
  flex-shrink:0;
 }
+
+#ground{padding:9px 12px;border:1px solid #aacf6b88;border-radius:20px;background:#243b21;color:#dcffa1;font-weight:700}
+.ground-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px;padding:5px}
+.ground-options button{height:clamp(68px,22vh,125px);border:1px solid #fff4;border-radius:12px;background:#284024 center/cover;color:white;font-weight:700;display:flex;align-items:end;justify-content:center;padding:9px 2px;text-shadow:0 1px 3px black}
+.ground-options button[aria-pressed=true]{outline:3px solid var(--lime)}
+#collectionPicker{background:#173225;color:#e0f6b2;border:1px solid #9bbc6999;font:700 14px system-ui;padding:8px;border-radius:12px}
+#speciesList .species-card[hidden]{display:none!important}

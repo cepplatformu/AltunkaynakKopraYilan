@@ -27,7 +27,7 @@
         <div class="hero-species" id="heroSpecies"><span>Kral Kobra</span><i>Ophiophagus hannah</i></div>
       </div>
       <section class="picker">
-        <div class="pick-head"><h2>Kobranı seç</h2><span id="speciesCount"></span></div>
+        <div class="pick-head"><select aria-label="Yılan koleksiyonu" id="collectionPicker"><option value="new">Yeni · 34</option><option value="classic">Klasik · 24</option></select><span id="speciesCount" hidden></span><button id="ground">Zemin seç</button></div>
         <div id="speciesList" class="species-list" aria-label="Kobra türleri"></div>
         <button class="play" id="start"><span>OYUNA BAŞLA</span><span class="play-icon">▶</span></button>
         <button id="exploreBtn" class="explore brandExplore">
@@ -44,6 +44,8 @@
   </section>
   <section class="overlay modal hidden" id="dialog" aria-modal="true" role="dialog"><div class="dialog glass"><span id="dialogTag" class="eyebrow"></span><h2 id="dialogTitle"></h2><div id="dialogBody"></div><div id="dialogActions" class="dialogActions"></div></div></section>
 </main>
+<script src="sources.js" defer></script><script src="gait.js" defer></script><script src="collection.js" defer></script><script src="prey.js" defer></script>
+<script src="classic.js" defer></script><script src="habitat.js" defer></script>
 <script src="body3d.js" defer></script>
 <script src="game.js" defer></script>
 </body></html>
